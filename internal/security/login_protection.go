@@ -4,6 +4,7 @@ import (
 	"errors"
 	"log/slog"
 	"net/http"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -21,6 +22,15 @@ type loginProtection struct {
 func loginScope(identity, ip string) captchaScope {
 	return captchaScope{identity: strings.ToLower(strings.TrimSpace(identity)), ip: ip}
 }
+
+func isLoopbackClient(r *core.RequestEvent) bool {
+	if r == nil {
+		return false
+	}
+	ip, err := netip.ParseAddr(strings.TrimSpace(verifiedClientIP(r)))
+	return err == nil && ip.Unmap().IsLoopback()
+}
+
 func (p *loginProtection) bind(pb core.App) {
 	bindFactorLogin(pb)
 	pb.OnRecordAuthWithPasswordRequest(core.CollectionNameSuperusers).BindFunc(func(e *core.RecordAuthWithPasswordRequestEvent) error {
@@ -28,6 +38,19 @@ func (p *loginProtection) bind(pb core.App) {
 		if len(e.Identity) > 254 {
 			return e.BadRequestError("登录信息不正确", nil)
 		}
+		// 本机回环访问直接放行账号密码校验，不强制图形验证码与本地锁定。
+		if isLoopbackClient(e.RequestEvent) {
+			err := e.Next()
+			if errors.Is(err, errFactor) {
+				return e.JSON(http.StatusForbidden, map[string]any{"message": errFactor.Error(), "data": map[string]bool{"factorRequired": true}})
+			}
+			var apiErr *router.ApiError
+			if err != nil && errors.As(err, &apiErr) && apiErr.Status == http.StatusBadRequest {
+				return e.BadRequestError("账号或密码不正确", nil)
+			}
+			return err
+		}
+
 		scope := loginScope(e.Identity, verifiedClientIP(e.RequestEvent))
 		info, err := e.RequestInfo()
 		if err != nil {
@@ -84,6 +107,9 @@ func (p *loginProtection) bind(pb core.App) {
 			}
 			if err := r.BindBody(&input); err != nil || len(input.Identity) > 254 || strings.TrimSpace(input.Identity) == "" {
 				return r.BadRequestError("请输入登录账号", nil)
+			}
+			if isLoopbackClient(r) {
+				return resp.Ok(r, &loginCaptcha{Required: false})
 			}
 			scope := loginScope(input.Identity, verifiedClientIP(r))
 			challenge, err := p.captchas.issue(scope, time.Now())

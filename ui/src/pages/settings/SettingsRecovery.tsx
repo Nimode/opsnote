@@ -5,6 +5,7 @@ import { Alert, App, Button, Card, Descriptions, Form, Input, Modal, QRCode, Spa
 
 import { get, post } from "@/api/_api";
 import { getAuthStore } from "@/repository/admin";
+import { isTauriDesktop, openDesktopDir } from "@/utils/desktop";
 import { unwrapErrMsg } from "@/utils/error";
 
 type Status = {
@@ -28,9 +29,9 @@ const actions = {
 type Action = keyof typeof actions;
 const when = (t: number) => (t ? new Date(t).toLocaleString() : "暂无记录");
 
-export default function SettingsRecovery() {
+export default function SettingsRecovery({ mode = "all" }: { mode?: "all" | "key" | "totp" }) {
+  const inDesktop = isTauriDesktop();
   const status = useRequest(async () => (await get<Status>({ url: "/api/security/key/status" })).data!);
-  const [checkedAt] = useState(() => Date.now());
   const s = status.data;
   const navigate = useNavigate();
   const { message } = App.useApp();
@@ -114,58 +115,63 @@ export default function SettingsRecovery() {
     }
   };
   const needsCode = action === "enable" || action === "disable" || action === "renew" || (action === "export" && (s?.totp || s?.email));
+  const showKey = mode === "all" || mode === "key";
+  const showTotp = mode === "all" || mode === "totp";
   return (
     <>
-      <Card
-        className="mb-4!"
-        title="主密钥与恢复"
-        extra={
-          <Button type="link" onClick={status.refresh}>
-            刷新
-          </Button>
-        }
-        loading={status.loading}
-      >
-        {status.error && <Alert type="error" title="无法读取主密钥状态" description={unwrapErrMsg(status.error)} />}
-        {s && (
-          <>
-            <Descriptions
-              size="small"
-              column={1}
-              items={[
-                {
-                  key: "state",
-                  label: "密钥状态",
-                  children: <Tag color={s.healthy ? "success" : "error"}>{s.healthy ? "可读取，指纹匹配" : "请检查主密钥和文件权限"}</Tag>,
-                },
-                { key: "id", label: "密钥指纹", children: <Typography.Text code>{s.key.fingerprint}</Typography.Text> },
-                { key: "path", label: "独立存储位置", children: <span className="break-all">{s.path}</span> },
-                { key: "export", label: "最近生成恢复包", children: when(s.key.exported) },
-                { key: "verify", label: "最近匹配验证", children: when(s.key.verified) },
-              ]}
-            />
-            {(!s.key.verified || checkedAt - s.key.verified > 90 * 86400000) && (
-              <Alert
-                className="my-3!"
-                type="warning"
-                showIcon
-                title={s.key.exported ? "建议验证异地保存的恢复包" : "请先导出主密钥恢复包"}
-                description="业务备份不包含主密钥。请将恢复包、独立恢复密码和业务备份分开保管。"
+      {showKey && (
+        <Card
+          className="mb-4!"
+          title="主密钥与恢复"
+          extra={
+            <Button type="link" onClick={status.refresh}>
+              刷新
+            </Button>
+          }
+          loading={status.loading}
+        >
+          {status.error && <Alert type="error" title="无法读取主密钥状态" description={unwrapErrMsg(status.error)} />}
+          {s && (
+            <>
+              <Descriptions
+                size="small"
+                column={1}
+                items={[
+                  {
+                    key: "state",
+                    label: "密钥状态",
+                    children: <Tag color={s.healthy ? "success" : "error"}>{s.healthy ? "可读取，指纹匹配" : "请检查主密钥和文件权限"}</Tag>,
+                  },
+                  { key: "id", label: "密钥指纹", children: <Typography.Text code>{s.key.fingerprint}</Typography.Text> },
+                  { key: "path", label: "独立存储位置", children: <span className="break-all">{s.path}</span> },
+                  { key: "export", label: "最近生成恢复包", children: when(s.key.exported) },
+                  { key: "verify", label: "最近匹配验证", children: when(s.key.verified) },
+                ]}
               />
-            )}
-            <Space wrap className="mt-3">
-              <Button type="primary" disabled={!s.healthy} onClick={() => setAction("export")}>
-                导出加密恢复包
-              </Button>
-              <Button disabled={!s.healthy} onClick={() => setAction("verify")}>
-                验证恢复包
-              </Button>
-            </Space>
-          </>
-        )}
-      </Card>
-      {s && (
-        <Card className="mb-4!" title="手机验证器" extra={<Tag color={s.totp ? "success" : "default"}>{s.totp ? "已绑定" : "未绑定"}</Tag>}>
+              {!s.key.exported && (
+                <Alert
+                  className="my-3!"
+                  type="info"
+                  showIcon
+                  title="建议导出主密钥恢复包"
+                  description="业务备份不包含主密钥，重装或迁移设备时可导出 .opsk 恢复包留存备用。"
+                />
+              )}
+              <Space wrap className="mt-3">
+                <Button type="primary" disabled={!s.healthy} onClick={() => setAction("export")}>
+                  导出加密恢复包
+                </Button>
+                <Button disabled={!s.healthy} onClick={() => setAction("verify")}>
+                  验证恢复包
+                </Button>
+                {inDesktop && <Button onClick={() => void openDesktopDir("secrets")}>打开密钥目录</Button>}
+              </Space>
+            </>
+          )}
+        </Card>
+      )}
+      {showTotp && s && (
+        <Card className="mb-4!" title="手机验证器（TOTP）" extra={<Tag color={s.totp ? "success" : "default"}>{s.totp ? "已绑定" : "未绑定"}</Tag>}>
           <p>{s.totp ? "可用一次性恢复码还剩 " + s.remaining + " 个。每个动态码只能使用一次。" : "使用兼容 TOTP 的手机验证器，每 30 秒生成一次动态码。"}</p>
           {s.email ? (
             <Alert type="info" showIcon title="已启用邮件 MFA。如需切换，请先验证并关闭邮件 MFA。" />
@@ -221,7 +227,7 @@ export default function SettingsRecovery() {
             <Form.Item
               name="recoveryPassword"
               label="独立恢复密码"
-              extra={action === "export" ? "至少 8 个字符，最多 72 字节，使用三类字符。请勿与管理员密码相同。" : undefined}
+              extra={action === "export" ? "8～72 位字符，避免使用默认弱密码或与管理员密码相同。" : undefined}
               rules={[{ required: true, min: 8 }]}
             >
               <Input.Password autoComplete="new-password" />

@@ -25,7 +25,7 @@ const SettingsAccount = () => {
       <SettingsAccountPassword className="md:max-w-160" />
 
       <Link className="mt-4 inline-block" to="/settings/security">
-        {t("settings.account.2fa.manage")}
+        管理主密钥备份与恢复
       </Link>
     </>
   );

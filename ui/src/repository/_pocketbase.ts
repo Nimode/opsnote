@@ -2,25 +2,72 @@ import PocketBase, { BaseAuthStore } from "pocketbase";
 
 import { getBasePath } from "@/utils/url";
 
+const SESSION_KEY = "opsnote_session";
+const DESKTOP_PERSISTENT_KEY = "opsnote_desktop_session";
+
+const isDesktopEnvironment = () => typeof window !== "undefined" && Boolean((window as { __TAURI__?: unknown }).__TAURI__);
+
+let desktopRememberLogin = true;
+
+export const setDesktopRememberLogin = (remember: boolean) => {
+  desktopRememberLogin = remember;
+  if (!remember && isDesktopEnvironment() && typeof localStorage?.removeItem === "function") {
+    localStorage.removeItem(DESKTOP_PERSISTENT_KEY);
+  }
+};
+
 let pb: PocketBase;
 class SessionAuthStore extends BaseAuthStore {
   constructor() {
     super();
     localStorage.removeItem("pocketbase_auth");
     try {
-      const value = JSON.parse(sessionStorage.getItem("opsnote_session") || "null");
-      if (value) super.save(value.token, value.record);
+      const sessionRaw = sessionStorage.getItem(SESSION_KEY);
+      if (sessionRaw) {
+        const value = JSON.parse(sessionRaw);
+        if (value) super.save(value.token, value.record);
+        return;
+      }
+      if (isDesktopEnvironment() && typeof localStorage?.getItem === "function") {
+        const desktopRaw = localStorage.getItem(DESKTOP_PERSISTENT_KEY);
+        if (desktopRaw) {
+          const value = JSON.parse(desktopRaw);
+          if (value) {
+            super.save(value.token, value.record);
+            if (this.isValid) {
+              sessionStorage.setItem(SESSION_KEY, desktopRaw);
+            } else {
+              super.clear();
+              localStorage.removeItem(DESKTOP_PERSISTENT_KEY);
+            }
+          }
+        }
+      }
     } catch {
-      sessionStorage.removeItem("opsnote_session");
+      sessionStorage.removeItem(SESSION_KEY);
+      if (isDesktopEnvironment() && typeof localStorage?.removeItem === "function") {
+        localStorage.removeItem(DESKTOP_PERSISTENT_KEY);
+      }
     }
   }
   save(token: string, record: Parameters<BaseAuthStore["save"]>[1]) {
     super.save(token, record);
-    sessionStorage.setItem("opsnote_session", JSON.stringify({ token, record }));
+    const payload = JSON.stringify({ token, record });
+    sessionStorage.setItem(SESSION_KEY, payload);
+    if (isDesktopEnvironment() && typeof localStorage?.setItem === "function") {
+      if (desktopRememberLogin) {
+        localStorage.setItem(DESKTOP_PERSISTENT_KEY, payload);
+      } else {
+        localStorage.removeItem(DESKTOP_PERSISTENT_KEY);
+      }
+    }
   }
   clear() {
     super.clear();
-    sessionStorage.removeItem("opsnote_session");
+    sessionStorage.removeItem(SESSION_KEY);
+    if (isDesktopEnvironment() && typeof localStorage?.removeItem === "function") {
+      localStorage.removeItem(DESKTOP_PERSISTENT_KEY);
+    }
   }
 }
 export const getPocketBase = () => {

@@ -31,7 +31,7 @@ export default function RequiredPasswordChange() {
           showIcon
           className="mb-6!"
           title="默认密码需立即修改"
-          description="请设置至少 8 位且最多 72 字节、包含大小写字母、数字、符号中至少三类字符的新密码。完成前无法访问业务数据。"
+          description="请设置 8～72 位新密码，避免使用常见默认弱密码或全重复字符。完成前无法访问业务数据。"
         />
         <Form {...formProps} form={form} layout="vertical" disabled={formPending}>
           <Form.Item name="oldPassword" label="当前密码" rules={[{ required: true }]}>

@@ -2,35 +2,14 @@ import { useEffect, useState } from "react";
 import { IconCopy, IconMinus, IconMoon, IconSquare, IconSun, IconX } from "@tabler/icons-react";
 
 import { useBrowserTheme } from "@/hooks";
+import { getDesktopSettings, getDesktopWindow } from "@/utils/desktop";
 import { withBasePath } from "@/utils/url";
-
-interface TauriCurrentWindow {
-  minimize: () => Promise<void>;
-  toggleMaximize: () => Promise<void>;
-  close: () => Promise<void>;
-  isMaximized: () => Promise<boolean>;
-  onResized?: (handler: () => void) => Promise<() => void>;
-}
-
-declare global {
-  interface Window {
-    __TAURI__?: {
-      window?: {
-        getCurrentWindow?: () => TauriCurrentWindow;
-      };
-    };
-  }
-}
-
-const getDesktopWindow = (): TauriCurrentWindow | undefined => {
-  if (typeof window === "undefined") return undefined;
-  return window.__TAURI__?.window?.getCurrentWindow?.();
-};
 
 const DesktopTitlebar = () => {
   const win = getDesktopWindow();
   const { theme, setThemeMode } = useBrowserTheme();
   const [maximized, setMaximized] = useState(false);
+  const [minimizeToTray, setMinimizeToTray] = useState<boolean>();
 
   useEffect(() => {
     if (!win) return;
@@ -46,7 +25,18 @@ const DesktopTitlebar = () => {
         .catch(() => undefined);
     };
 
+    const syncSettings = () => {
+      void getDesktopSettings()
+        .then((cfg) => {
+          if (active) setMinimizeToTray(cfg.minimizeToTray);
+        })
+        .catch(() => undefined);
+    };
+
     syncMaximized();
+    syncSettings();
+    window.addEventListener("focus", syncSettings);
+
     if (typeof win.onResized === "function") {
       void win
         .onResized(syncMaximized)
@@ -59,11 +49,14 @@ const DesktopTitlebar = () => {
 
     return () => {
       active = false;
+      window.removeEventListener("focus", syncSettings);
       unlisten?.();
     };
   }, [win]);
 
   if (!win) return null;
+
+  const closeTitle = minimizeToTray === false ? "关闭并退出 OpsNote" : "隐藏到系统托盘（后台常驻）";
 
   return (
     <header
@@ -105,7 +98,8 @@ const DesktopTitlebar = () => {
         </button>
         <button
           type="button"
-          aria-label="关闭"
+          aria-label={closeTitle}
+          title={closeTitle}
           className="inline-flex h-full w-11 cursor-pointer items-center justify-center border-0 bg-transparent text-stone-500 transition-colors hover:bg-[#e81123] hover:text-white dark:text-stone-400 dark:hover:bg-[#e81123] dark:hover:text-white"
           onClick={() => void win.close()}
         >

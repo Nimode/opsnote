@@ -108,6 +108,10 @@ export const router = createHashRouter([
             path: "/settings/storage",
             lazy: async () => ({ Component: (await import("@/pages/settings/SettingsStorage")).default }),
           },
+          {
+            path: "/settings/about",
+            lazy: async () => ({ Component: (await import("@/pages/settings/SettingsAbout")).default }),
+          },
         ],
       },
     ],
@@ -127,7 +131,7 @@ export const router = createHashRouter([
     path: "*",
     element: (
       <ErrorLayout>
-        <div className="flex h-screen w-full flex-col items-center justify-center">
+        <div className="flex min-h-full w-full flex-col items-center justify-center py-12">
           <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
             <h1>404</h1>
             <h2>This page could not be found.</h2>

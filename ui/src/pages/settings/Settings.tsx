@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import { Outlet, useLocation, useNavigate } from "react-router-dom";
-import { IconDatabaseCog, IconHeartRateMonitor, IconPalette, IconPlugConnected, IconUserShield } from "@tabler/icons-react";
+import { IconDatabaseCog, IconHeartRateMonitor, IconInfoCircle, IconPalette, IconPlugConnected, IconUserShield } from "@tabler/icons-react";
 import { Menu } from "antd";
 
 const Settings = () => {
@@ -18,6 +18,7 @@ const Settings = () => {
     ["persistence", "settings.persistence.tab", <IconDatabaseCog size="1em" />],
     ["storage", "存储位置", <IconDatabaseCog size="1em" />],
     ["diagnostics", "settings.diagnostics.tab", <IconHeartRateMonitor size="1em" />],
+    ["about", "关于", <IconInfoCircle size="1em" />],
   ] satisfies [string, string, React.ReactElement][];
   const menuKey = location.pathname.split("/")[2];
   useEffect(() => {

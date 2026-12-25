@@ -1,9 +1,18 @@
 import { useState } from "react";
 import { useRequest } from "ahooks";
-import { Alert, App, Button, Card, Col, Descriptions, Divider, Form, Input, Row, Skeleton, Space, Tag, Typography } from "antd";
+import { Alert, App, Button, Card, Col, Descriptions, Divider, Form, Input, Row, Skeleton, Space, Switch, Tag, Typography } from "antd";
 
 import { getSecurityStatus } from "@/api/security";
 import { getStorageInfo, setStorageLocation } from "@/api/storage";
+import {
+  type DesktopDirKind,
+  getDesktopSettings,
+  isTauriDesktop,
+  openDesktopDir,
+  quitDesktopApp,
+  restartDesktopSidecar,
+  setDesktopMinimizeToTray,
+} from "@/utils/desktop";
 import { unwrapErrMsg } from "@/utils/error";
 
 const formatBytes = (bytes: number) => {
@@ -21,10 +30,44 @@ const labels: Record<string, string> = {
 
 export default function SettingsStorage() {
   const { message, notification } = App.useApp();
+  const inDesktop = isTauriDesktop();
   const [form] = Form.useForm<{ path: string }>();
   const [saving, setSaving] = useState(false);
+  const [savingDesktop, setSavingDesktop] = useState(false);
   const { data, loading, error, refreshAsync } = useRequest(getStorageInfo);
   const { data: security } = useRequest(getSecurityStatus);
+  const { data: desktopCfg, refresh: refreshDesktop } = useRequest(getDesktopSettings, { ready: inDesktop });
+
+  const toggleMinimizeToTray = async (checked: boolean) => {
+    setSavingDesktop(true);
+    try {
+      await setDesktopMinimizeToTray(checked);
+      refreshDesktop();
+      message.success(checked ? "已开启后台常驻：关闭窗口将隐藏到托盘" : "已关闭后台常驻：点击关闭将直接退出应用");
+    } catch (err) {
+      notification.error({ title: "桌面设置保存失败", description: unwrapErrMsg(err) });
+    } finally {
+      setSavingDesktop(false);
+    }
+  };
+
+  const openDir = async (kind: DesktopDirKind) => {
+    try {
+      await openDesktopDir(kind);
+    } catch (err) {
+      notification.error({ title: "打开目录失败", description: unwrapErrMsg(err) });
+    }
+  };
+
+  const restartSidecar = async () => {
+    setSavingDesktop(true);
+    try {
+      await restartDesktopSidecar();
+    } catch (err) {
+      notification.error({ title: "重启核心服务失败", description: unwrapErrMsg(err) });
+      setSavingDesktop(false);
+    }
+  };
   const save = async (path: string) => {
     setSaving(true);
     try {
@@ -46,6 +89,82 @@ export default function SettingsStorage() {
           刷新信息
         </Button>
       </div>
+      {inDesktop && desktopCfg && (
+        <Card size="small" className="mb-4!" title="桌面端运行与路径适配">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="font-medium">后台常驻（关闭窗口时最小化到系统托盘）</div>
+              <div className="text-xs text-stone-500 dark:text-stone-400">
+                开启后点击右上角关闭会保留托盘并继续自动续签；关闭后点击关闭按钮将直接停止服务并退出。
+              </div>
+            </div>
+            <Space wrap>
+              <Switch checked={desktopCfg.minimizeToTray} loading={savingDesktop} onChange={(checked) => void toggleMinimizeToTray(checked)} />
+              <Button size="small" loading={savingDesktop} onClick={() => void restartSidecar()}>
+                重启核心服务
+              </Button>
+              <Button size="small" danger disabled={savingDesktop} onClick={() => void quitDesktopApp()}>
+                退出桌面端
+              </Button>
+            </Space>
+          </div>
+          <Descriptions
+            bordered
+            column={1}
+            size="small"
+            items={[
+              {
+                key: "configFile",
+                label: "桌面配置 (desktop-config.json)",
+                children: (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="break-all">{desktopCfg.configFile}</span>
+                    <Button size="small" type="link" className="px-0!" onClick={() => void openDir("config")}>
+                      打开配置目录
+                    </Button>
+                  </div>
+                ),
+              },
+              {
+                key: "activeData",
+                label: "业务数据目录",
+                children: (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="break-all">{desktopCfg.activeDataDir}</span>
+                    <Button size="small" type="link" className="px-0!" onClick={() => void openDir("data")}>
+                      打开数据目录
+                    </Button>
+                  </div>
+                ),
+              },
+              {
+                key: "secretDir",
+                label: "主密钥目录",
+                children: (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="break-all">{desktopCfg.secretDir}</span>
+                    <Button size="small" type="link" className="px-0!" onClick={() => void openDir("secrets")}>
+                      打开密钥目录
+                    </Button>
+                  </div>
+                ),
+              },
+              {
+                key: "logsDir",
+                label: "桌面运行日志目录",
+                children: (
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="break-all">{desktopCfg.logsDir}</span>
+                    <Button size="small" type="link" className="px-0!" onClick={() => void openDir("logs")}>
+                      打开日志目录
+                    </Button>
+                  </div>
+                ),
+              },
+            ]}
+          />
+        </Card>
+      )}
       {error && <Alert type="error" showIcon title="无法读取存储信息" description={unwrapErrMsg(error)} className="mb-4" />}
       {!data ? (
         loading && <Skeleton active />
@@ -158,8 +277,12 @@ export default function SettingsStorage() {
             type="info"
             showIcon
             className="mb-4"
-            title="保存后重启后端生效"
-            description="请输入运行服务器上的绝对路径，目标目录必须为空且可写，父目录也需可写以便原子切换。重启时完整复制现有本地数据，成功后切换到新目录，原目录保留。迁移后继续使用原启动参数，并保留启动配置目录。迁移期间请预留足够磁盘空间。"
+            title={inDesktop ? "保存后重启核心服务生效" : "保存后重启后端生效"}
+            description={
+              inDesktop
+                ? "桌面端默认将数据与配置存放在软件安装目录（若安装目录不可写则回退到系统本地应用目录），主密钥和桌面配置分开存放。如需迁往其他位置，请输入本机新的空目录绝对路径（父目录需可写），保存后点击「立即重启核心服务并迁移」即可生效。"
+                : "请输入运行服务器上的绝对路径，目标目录必须为空且可写，父目录也需可写以便原子切换。重启时完整复制现有本地数据，成功后切换到新目录，原目录保留。迁移后继续使用原启动参数，并保留启动配置目录。迁移期间请预留足够磁盘空间。"
+            }
           />
           <Form form={form} layout="vertical" disabled={saving} onFinish={(values) => save(values.path.trim())}>
             <Form.Item name="path" label="新的数据目录" rules={[{ required: true, whitespace: true, message: "请输入新的绝对路径" }]}>
@@ -169,6 +292,11 @@ export default function SettingsStorage() {
               <Button type="primary" htmlType="submit" loading={saving}>
                 保存，重启后迁移
               </Button>
+              {inDesktop && data.pending && (
+                <Button loading={savingDesktop} onClick={() => void restartSidecar()}>
+                  立即重启核心服务并迁移
+                </Button>
+              )}
               {data.pending && (
                 <Button disabled={saving} onClick={() => void save("")}>
                   取消待生效变更

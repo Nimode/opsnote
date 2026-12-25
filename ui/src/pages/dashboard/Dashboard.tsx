@@ -70,8 +70,8 @@ export default function Dashboard() {
       ]
     : [];
   return (
-    <div className="px-4 py-5 md:px-6">
-      <div className="container space-y-6">
+    <div className="p-4 md:px-6">
+      <div className="container space-y-5">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="mb-0!">仪表盘</h1>
           <div className="flex items-center gap-3">
@@ -109,7 +109,13 @@ export default function Dashboard() {
             icon={<IconServer size={22} />}
             onClick={() => navigate("/servers")}
           />
-          <Metric label="SSL 证书" value={data?.certificateTotal} icon={<IconCertificate size={22} />} onClick={() => navigate("/certificates")} />
+          <Metric
+            label="SSL 证书"
+            value={data?.certificateTotal}
+            detail={data ? `${data.certificateExpiringSoon} 个即将到期 · ${data.certificateExpired} 个已过期` : undefined}
+            icon={<IconCertificate size={22} />}
+            onClick={() => navigate("/certificates")}
+          />
           <Metric
             label="工作流"
             value={data?.workflowTotal}
@@ -126,7 +132,7 @@ export default function Dashboard() {
                 <IconClock size={18} className="text-stone-400" />
               </Tooltip>
             }
-            className="min-w-0"
+            className="h-full min-w-0"
           >
             <div className="mb-5 grid grid-cols-2 gap-4">
               {[
@@ -157,7 +163,7 @@ export default function Dashboard() {
               </div>
             </Skeleton>
           </Card>
-          <Card title="工作流状态" extra={<IconActivity size={18} className="text-stone-400" />} className="min-w-0">
+          <Card title="工作流状态" extra={<IconActivity size={18} className="text-stone-400" />} className="h-full min-w-0">
             <div className="mb-5">
               <div className="text-sm text-stone-500 dark:text-stone-400">近 24 小时启动</div>
               <div className="mt-1 text-3xl font-semibold tabular-nums">
@@ -182,7 +188,7 @@ export default function Dashboard() {
           </Card>
         </div>
         <div className="grid gap-5 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <Card title="到期待处理" className="min-w-0">
+          <Card title="到期待处理" className="h-full min-w-0">
             {!data && loading ? (
               <Skeleton active />
             ) : !data?.expiryItems.length ? (
@@ -227,7 +233,7 @@ export default function Dashboard() {
                 ]}
               />
             }
-            className="min-w-0"
+            className="h-full min-w-0"
           >
             {!data && loading ? (
               <Skeleton active />

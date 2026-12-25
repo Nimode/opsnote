@@ -2,22 +2,25 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { IconArrowRight, IconLock, IconMoon, IconSun, IconUser } from "@tabler/icons-react";
-import { Alert, App, Button, Card, Form, Input, Space } from "antd";
+import { Alert, App, Button, Card, Checkbox, Form, Input, Space } from "antd";
 import { createSchemaFieldRule } from "antd-zod";
 import { z } from "zod";
 
 import { get } from "@/api/_api";
 import AppLocale from "@/components/AppLocale";
 import { useAntdForm, useBrowserTheme } from "@/hooks";
+import { setDesktopRememberLogin } from "@/repository/_pocketbase";
 import { type LoginCaptcha, authWithLoginOTP, authWithPassword, getLoginCaptcha, requestLoginOTP } from "@/repository/admin";
+import { isTauriDesktop } from "@/utils/desktop";
 import { unwrapErrMsg } from "@/utils/error";
 import { normalizeIdentity } from "@/utils/identity";
 import { withBasePath } from "@/utils/url";
 
 const Login = () => {
+  const inDesktop = isTauriDesktop();
   const navigage = useNavigate();
   const [setup, setSetup] = useState<{ pending: boolean; active: boolean; defaultAccount?: boolean }>();
-  const [factor, setFactor] = useState(false);
+  const [rememberLogin, setRememberLogin] = useState(true);
 
   const { t } = useTranslation();
 
@@ -66,29 +69,32 @@ const Login = () => {
           if (!values.otp) throw new Error("请输入邮件验证码");
           await authWithLoginOTP(mfa.otpId, values.otp, mfa.id);
         } else {
-          if (!captcha?.id) {
-            await loadCaptcha(normalizeIdentity(values.username));
+          const identity = normalizeIdentity(values.username);
+          let currentCaptcha = captcha;
+          if (!currentCaptcha) {
+            currentCaptcha = await loadCaptcha(identity);
+            if (currentCaptcha?.required) return;
+          } else if (currentCaptcha.required && !currentCaptcha.id) {
+            await loadCaptcha(identity);
             return;
           }
-          await authWithPassword(
-            normalizeIdentity(values.username),
-            values.password,
-            captcha?.id ? { captchaId: captcha.id, captchaCode: values.captchaCode || "", factorCode: values.factorCode?.trim() } : undefined
-          );
+
+          const factorCode = values.factorCode?.trim();
+          const authExtra =
+            currentCaptcha?.required && currentCaptcha.id
+              ? { captchaId: currentCaptcha.id, captchaCode: values.captchaCode || "", factorCode }
+              : factorCode
+                ? { captchaId: "", captchaCode: "", factorCode }
+                : undefined;
+
+          setDesktopRememberLogin(inDesktop ? rememberLogin : false);
+          await authWithPassword(identity, values.password, authExtra);
         }
         await navigage("/");
       } catch (err) {
         if ((err as { response?: { data?: { factorRequired?: boolean } } }).response?.data?.factorRequired) {
-          const wasCollapsed = !factor;
-          setFactor(true);
-          formInst.setFieldValue("factorCode", "");
-          if (wasCollapsed) {
-            await loadCaptcha(normalizeIdentity(values.username)).catch((error) => {
-              notification.error({ title: "验证码加载失败", description: unwrapErrMsg(error) });
-            });
-            notification.info({ title: "需要第二因素验证", description: "请输入手机验证器中的 6 位动态码或一次性恢复码" });
-            return;
-          }
+          notification.info({ title: "需要第二因素验证", description: "请输入手机验证器中的 6 位动态码或一次性恢复码" });
+          return;
         }
         const challenge = (err as { response?: { mfaId?: string } })?.response?.mfaId;
         if (challenge) {
@@ -104,7 +110,7 @@ const Login = () => {
             return;
           }
         }
-        if (!mfa) {
+        if (!mfa && ((err as { response?: { data?: { captchaRequired?: boolean } } }).response?.data?.captchaRequired || captcha?.required)) {
           await loadCaptcha(normalizeIdentity(values.username)).catch((error) => {
             notification.error({ title: "验证码加载失败", description: unwrapErrMsg(error) });
           });
@@ -214,8 +220,6 @@ const Login = () => {
                     size="large"
                     onChange={() => {
                       setMfa(undefined);
-                      setFactor(false);
-                      formInst.setFieldValue("factorCode", "");
                       setCaptcha(undefined);
                       setCaptchaLoading(false);
                       captchaRequest.current++;
@@ -235,7 +239,7 @@ const Login = () => {
                 </Space.Compact>
               </Form.Item>
 
-              {!mfa && (
+              {!mfa && captcha?.required && (
                 <Form.Item label="图形验证码">
                   <div className="flex flex-wrap items-start gap-2">
                     <Form.Item
@@ -279,16 +283,14 @@ const Login = () => {
                   </div>
                 </Form.Item>
               )}
-              {!mfa &&
-                (factor ? (
-                  <Form.Item name="factorCode" label="动态验证码或一次性恢复码" rules={[{ required: true }]}>
-                    <Input autoComplete="one-time-code" maxLength={64} placeholder="输入验证器的 6 位动态码或恢复码" />
-                  </Form.Item>
-                ) : (
-                  <Button type="link" className="px-0!" onClick={() => setFactor(true)}>
-                    使用手机验证器或恢复码
-                  </Button>
-                ))}
+              {inDesktop && !mfa && (
+                <div className="mb-3">
+                  <Checkbox checked={rememberLogin} onChange={(e) => setRememberLogin(e.target.checked)}>
+                    记住登录状态（下次打开桌面端免重新输入）
+                  </Checkbox>
+                </div>
+              )}
+
               <Form.Item className="mt-6 mb-0">
                 {mfa && (
                   <Form.Item name="otp" label="邮件验证码" rules={[{ required: true, message: "请输入邮件验证码" }]}>

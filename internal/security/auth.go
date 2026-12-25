@@ -47,7 +47,7 @@ func BindAuth(pb core.App) {
 	pb.OnRecordValidate(core.CollectionNameSuperusers).BindFunc(func(e *core.RecordEvent) error {
 		if e.App.Store().Has("@opsnoteSecurityReady") && !e.App.Store().Has("@opsnoteAllowDefaultAdminInit") {
 			if p, ok := e.Record.GetRaw("password").(*core.PasswordFieldValue); ok && p.Plain != "" && !StrongPassword(p.Plain) {
-				return fmt.Errorf("密码至少 8 位且包含至少三类字符")
+				return fmt.Errorf("密码至少 8 位且不能为默认弱密码")
 			}
 		}
 		return e.Next()
@@ -58,7 +58,7 @@ func BindAuth(pb core.App) {
 			return err
 		}
 		if p, ok := info.Body["password"].(string); ok && !StrongPassword(p) {
-			return e.BadRequestError("新密码至少 8 位，并包含大小写字母、数字、符号中的至少三类", nil)
+			return e.BadRequestError("新密码需 8～72 位字符，且不能为常见默认弱密码", nil)
 		}
 		return e.Next()
 	})
@@ -127,7 +127,7 @@ func bindSecurityRoutes(group *router.RouterGroup[*core.RequestEvent]) {
 			return e.BadRequestError("当前密码不正确", nil)
 		}
 		if input.Password != input.Confirm || !StrongPassword(input.Password) || input.Password == input.OldPassword {
-			return e.BadRequestError("新密码至少 8 位、包含至少三类字符，且不能与原密码相同", nil)
+			return e.BadRequestError("新密码需 8～72 位字符、不能为默认弱密码，且不能与原密码相同", nil)
 		}
 		e.Auth.SetPassword(input.Password)
 		if err := e.App.Save(e.Auth); err != nil {

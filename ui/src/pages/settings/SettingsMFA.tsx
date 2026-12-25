@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCountDown, useRequest } from "ahooks";
-import { Alert, App, Button, Card, Checkbox, Col, Form, Input, InputNumber, Row, Select, Space, Switch, Tag } from "antd";
+import { Alert, App, Button, Card, Checkbox, Col, Collapse, Form, Input, InputNumber, Row, Select, Space, Switch, Tag } from "antd";
 
 import { type SystemSMTP, confirmMFA, getMFASettings, saveSystemSMTP, sendMFATest } from "@/api/security";
 import { getAuthStore } from "@/repository/admin";
@@ -115,85 +115,98 @@ export default function SettingsMFA({ onChange }: { onChange: () => void }) {
             title="先保存系统邮件，再验证收信并启用 MFA"
             description={`当前登录账号：${settings.data.email}。启用时将切换为下方已验证的收信邮箱，之后使用该邮箱登录。配置用于登录认证邮件，与工作流通知邮件分开。`}
           />
-          <Form name="systemSMTP" form={smtpForm} layout="vertical" disabled={busy || enabled} autoComplete="off">
-            <Form.Item label="启用系统 SMTP" name="enabled" valuePropName="checked">
-              <Switch />
-            </Form.Item>
-            <Row gutter={16}>
-              <Col xs={24} md={16}>
-                <Form.Item name="host" label="SMTP 服务器" rules={[{ required: true, message: "请输入 SMTP 服务器" }]}>
-                  <Input placeholder="例如 smtp.example.com" maxLength={253} />
-                </Form.Item>
-              </Col>
-              <Col xs={24} md={8}>
-                <Form.Item name="port" label="端口" rules={[{ required: true }]}>
-                  <InputNumber min={1} max={65535} className="w-full!" />
-                </Form.Item>
-              </Col>
-              <Col xs={24} md={12}>
-                <Form.Item
-                  name="tls"
-                  label="连接加密"
-                  rules={[{ required: true }]}
-                  getValueProps={(value: boolean) => ({ value: value ? "tls" : "starttls" })}
-                  getValueFromEvent={(value: string) => value === "tls"}
-                >
-                  <Select
-                    options={[
-                      { value: "tls", label: "TLS 直连（常用端口 465）" },
-                      { value: "starttls", label: "STARTTLS（常用端口 587）" },
-                    ]}
-                  />
-                </Form.Item>
-              </Col>
-              <Col xs={24} md={12}>
-                <Form.Item name="authMethod" label="认证方式">
-                  <Select
-                    options={[
-                      { value: "PLAIN", label: "PLAIN" },
-                      { value: "LOGIN", label: "LOGIN" },
-                    ]}
-                  />
-                </Form.Item>
-              </Col>
-              <Col xs={24} md={12}>
-                <Form.Item name="username" label="发信账号">
-                  <Input maxLength={254} />
-                </Form.Item>
-              </Col>
-              <Col xs={24} md={12}>
-                <Form.Item name="password" label="SMTP 授权码 / 密码">
-                  <Input.Password autoComplete="new-password" maxLength={4096} />
-                </Form.Item>
-              </Col>
-              <Col xs={24} md={12}>
-                <Form.Item name="senderAddress" label="发件邮箱" rules={[{ required: true, type: "email", message: "请输入有效发件邮箱" }]}>
-                  <Input maxLength={254} />
-                </Form.Item>
-              </Col>
-              <Col xs={24} md={12}>
-                <Form.Item name="senderName" label="发件人名称">
-                  <Input placeholder="OpsNote" maxLength={128} />
-                </Form.Item>
-              </Col>
-              <Col xs={24} md={12}>
-                <Form.Item name="localName" label="HELO 名称（选填）">
-                  <Input maxLength={253} />
-                </Form.Item>
-              </Col>
-              <Col xs={24} md={12}>
-                <Form.Item name="currentPassword" label="当前管理员密码" rules={[{ required: true, message: "请输入当前管理员密码" }]}>
-                  <Input.Password autoComplete="current-password" maxLength={256} />
-                </Form.Item>
-              </Col>
-            </Row>
-            <Form.Item name="clearPassword" valuePropName="checked">
-              <Checkbox>清除已保存的 SMTP 授权码（仅用于无需认证的邮件服务器）</Checkbox>
-            </Form.Item>
-            <Button loading={busy} onClick={() => void save()}>
-              保存邮件设置
-            </Button>
-          </Form>
+          <Collapse
+            className="mb-4!"
+            items={[
+              {
+                key: "smtp",
+                forceRender: true,
+                label: "系统认证邮件（SMTP）配置",
+                extra: <Tag color={settings.data.smtp.enabled ? "success" : "default"}>{settings.data.smtp.enabled ? "已配置" : "未配置"}</Tag>,
+                children: (
+                  <Form name="systemSMTP" form={smtpForm} layout="vertical" disabled={busy || enabled} autoComplete="off">
+                    <Form.Item label="启用系统 SMTP" name="enabled" valuePropName="checked">
+                      <Switch />
+                    </Form.Item>
+                    <Row gutter={16}>
+                      <Col xs={24} md={16}>
+                        <Form.Item name="host" label="SMTP 服务器" rules={[{ required: true, message: "请输入 SMTP 服务器" }]}>
+                          <Input placeholder="例如 smtp.example.com" maxLength={253} />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={8}>
+                        <Form.Item name="port" label="端口" rules={[{ required: true }]}>
+                          <InputNumber min={1} max={65535} className="w-full!" />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={12}>
+                        <Form.Item
+                          name="tls"
+                          label="连接加密"
+                          rules={[{ required: true }]}
+                          getValueProps={(value: boolean) => ({ value: value ? "tls" : "starttls" })}
+                          getValueFromEvent={(value: string) => value === "tls"}
+                        >
+                          <Select
+                            options={[
+                              { value: "tls", label: "TLS 直连（常用端口 465）" },
+                              { value: "starttls", label: "STARTTLS（常用端口 587）" },
+                            ]}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={12}>
+                        <Form.Item name="authMethod" label="认证方式">
+                          <Select
+                            options={[
+                              { value: "PLAIN", label: "PLAIN" },
+                              { value: "LOGIN", label: "LOGIN" },
+                            ]}
+                          />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={12}>
+                        <Form.Item name="username" label="发信账号">
+                          <Input maxLength={254} />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={12}>
+                        <Form.Item name="password" label="SMTP 授权码 / 密码">
+                          <Input.Password autoComplete="new-password" maxLength={4096} />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={12}>
+                        <Form.Item name="senderAddress" label="发件邮箱" rules={[{ required: true, type: "email", message: "请输入有效发件邮箱" }]}>
+                          <Input maxLength={254} />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={12}>
+                        <Form.Item name="senderName" label="发件人名称">
+                          <Input placeholder="OpsNote" maxLength={128} />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={12}>
+                        <Form.Item name="localName" label="HELO 名称（选填）">
+                          <Input maxLength={253} />
+                        </Form.Item>
+                      </Col>
+                      <Col xs={24} md={12}>
+                        <Form.Item name="currentPassword" label="当前管理员密码" rules={[{ required: true, message: "请输入当前管理员密码" }]}>
+                          <Input.Password autoComplete="current-password" maxLength={256} />
+                        </Form.Item>
+                      </Col>
+                    </Row>
+                    <Form.Item name="clearPassword" valuePropName="checked">
+                      <Checkbox>清除已保存的 SMTP 授权码（仅用于无需认证的邮件服务器）</Checkbox>
+                    </Form.Item>
+                    <Button loading={busy} onClick={() => void save()}>
+                      保存邮件设置
+                    </Button>
+                  </Form>
+                ),
+              },
+            ]}
+          />
           {enabled && (
             <Alert
               className="mt-4"

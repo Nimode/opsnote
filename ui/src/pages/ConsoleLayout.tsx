@@ -18,7 +18,7 @@ import {
   IconWorld,
 } from "@tabler/icons-react";
 import { useRequest } from "ahooks";
-import { Alert, Button, Drawer, Layout, Menu, type MenuProps, theme } from "antd";
+import { Alert, Button, Drawer, Layout, Menu, type MenuProps, Tooltip, theme } from "antd";
 import { getSecurityStatus } from "@/api/security";
 
 import AppLocale from "@/components/AppLocale";
@@ -28,10 +28,12 @@ import { APP_REPO_URL } from "@/domain/app";
 import { useTriggerElement } from "@/hooks";
 import { getAuthStore } from "@/repository/admin";
 import { isBrowserHappy } from "@/utils/browser";
+import { isTauriDesktop } from "@/utils/desktop";
 import { displayIdentity } from "@/utils/identity";
 import { withBasePath } from "@/utils/url";
 
 const ConsoleLayout = () => {
+  const inDesktop = isTauriDesktop();
   const navigate = useNavigate();
 
   const { t } = useTranslation();
@@ -81,24 +83,30 @@ const ConsoleLayout = () => {
         >
           <div className="flex size-full flex-col items-center justify-between overflow-hidden select-none">
             <div className="w-full px-2">
-              <SiderMenu collapsed={siderCollapsed} />
+              <SiderMenu collapsed={siderCollapsed} showBrand={!inDesktop} onToggleCollapse={() => setSiderCollapsed(!siderCollapsed)} />
             </div>
             <div className="w-full px-2 pb-2">
-              <div
-                className="mb-1 flex cursor-pointer items-center gap-2 overflow-hidden rounded-xl border border-stone-200/70 bg-white/80 px-3 py-2 transition-colors hover:border-orange-400/60 hover:bg-white dark:border-white/8 dark:bg-white/3 dark:hover:bg-white/6"
-                title={displayIdentity(auth.record?.email)}
-                onClick={() => navigate("/settings/account")}
-              >
-                <span className="anticon shrink-0 scale-125 text-gray-500" role="img">
-                  <IconUserCircle size="1em" />
-                </span>
-                <Show when={!siderCollapsed}>
-                  <div className="flex min-w-0 flex-col leading-tight">
-                    <span className="truncate text-xs text-gray-500">当前账户</span>
-                    <span className="truncate text-sm font-medium">{displayIdentity(auth.record?.email) || "—"}</span>
-                  </div>
-                </Show>
-              </div>
+              <Tooltip title={siderCollapsed ? displayIdentity(auth.record?.email) || "当前账户" : undefined} placement="right">
+                <div
+                  className={
+                    siderCollapsed
+                      ? "mx-auto mb-1 flex size-10 cursor-pointer items-center justify-center rounded-xl border border-stone-200/70 bg-white/80 text-stone-600 transition-colors hover:border-orange-400/60 hover:bg-white dark:border-white/8 dark:bg-white/3 dark:text-stone-300 dark:hover:bg-white/6"
+                      : "mb-1 flex w-full cursor-pointer items-center gap-2.5 overflow-hidden rounded-xl border border-stone-200/70 bg-white/80 px-3 py-2 transition-colors hover:border-orange-400/60 hover:bg-white dark:border-white/8 dark:bg-white/3 dark:hover:bg-white/6"
+                  }
+                  title={siderCollapsed ? undefined : displayIdentity(auth.record?.email)}
+                  onClick={() => navigate("/settings/account")}
+                >
+                  <span className="anticon shrink-0 scale-125 text-stone-500 dark:text-stone-400" role="img">
+                    <IconUserCircle size="1em" />
+                  </span>
+                  <Show when={!siderCollapsed}>
+                    <div className="flex min-w-0 flex-col leading-tight">
+                      <span className="truncate text-xs text-stone-500 dark:text-stone-400">当前账户</span>
+                      <span className="truncate text-sm font-medium">{displayIdentity(auth.record?.email) || "—"}</span>
+                    </div>
+                  </Show>
+                </div>
+              </Tooltip>
               <Menu
                 style={{ background: "transparent", borderInlineEnd: "none" }}
                 inlineCollapsed={siderCollapsed}
@@ -120,21 +128,25 @@ const ConsoleLayout = () => {
               />
             </div>
           </div>
-          <div className="absolute top-1/2 right-0 translate-x-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover/sider:opacity-100 max-lg:opacity-100">
-            <Button
-              className="bg-background shadow-sm"
-              icon={
-                siderCollapsed ? (
-                  <IconLayoutSidebarRightCollapse size="1.5em" stroke="1.25" color="#999" />
-                ) : (
-                  <IconLayoutSidebarLeftCollapse size="1.5em" stroke="1.25" color="#999" />
-                )
-              }
-              shape="circle"
-              type="text"
-              onClick={() => setSiderCollapsed(!siderCollapsed)}
-            />
-          </div>
+          {!inDesktop && (
+            <div className="absolute top-1/2 right-0 z-30 translate-x-1/2 -translate-y-1/2 opacity-80 transition-opacity hover:opacity-100">
+              <Button
+                aria-label={siderCollapsed ? "展开侧边栏" : "收起侧边栏"}
+                className="border border-stone-200/80 bg-background shadow-sm dark:border-white/15"
+                icon={
+                  siderCollapsed ? (
+                    <IconLayoutSidebarRightCollapse size="1.3em" stroke="1.35" color="#888" />
+                  ) : (
+                    <IconLayoutSidebarLeftCollapse size="1.3em" stroke="1.35" color="#888" />
+                  )
+                }
+                shape="circle"
+                size="small"
+                type="text"
+                onClick={() => setSiderCollapsed(!siderCollapsed)}
+              />
+            </div>
+          )}
         </Layout.Sider>
 
         <Layout className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -170,7 +182,14 @@ const ConsoleLayout = () => {
   );
 };
 
-const SiderMenu = memo(({ collapsed, onSelect }: { collapsed?: boolean; onSelect?: (key: string) => void }) => {
+interface SiderMenuProps {
+  collapsed?: boolean;
+  showBrand?: boolean;
+  onSelect?: (key: string) => void;
+  onToggleCollapse?: () => void;
+}
+
+const SiderMenu = memo(({ collapsed, showBrand = true, onSelect, onToggleCollapse }: SiderMenuProps) => {
   const location = useLocation();
   const navigate = useNavigate();
 
@@ -222,14 +241,36 @@ const SiderMenu = memo(({ collapsed, onSelect }: { collapsed?: boolean; onSelect
 
   return (
     <>
-      <div className="h-[64px] w-full overflow-hidden px-4 py-2 max-md:py-0">
-        <div className="flex size-full items-center justify-around gap-2">
-          <img src={withBasePath("/logo.svg")} className="size-[36px]" />
-          <Show when={!collapsed}>
-            <span className="w-[81px] truncate text-base leading-[64px] font-semibold">运维手记</span>
-          </Show>
+      {showBrand ? (
+        <div className="h-[56px] w-full overflow-hidden px-3 py-2 max-md:py-0">
+          <div className={collapsed ? "flex size-full items-center justify-center" : "flex size-full items-center justify-start gap-2.5 px-1"}>
+            <img src={withBasePath("/logo.svg")} className="size-[32px] shrink-0" />
+            <Show when={!collapsed}>
+              <span className="truncate text-base leading-none font-semibold">运维手记</span>
+            </Show>
+          </div>
         </div>
-      </div>
+      ) : (
+        onToggleCollapse && (
+          <div className="flex h-12 w-full items-center px-2 pt-2">
+            <Tooltip title={collapsed ? "展开导航栏" : undefined} placement="right">
+              <button
+                type="button"
+                aria-label={collapsed ? "展开导航栏" : "收起导航栏"}
+                className={
+                  collapsed
+                    ? "mx-auto flex size-10 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent text-stone-500 transition-colors hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-white/8 dark:hover:text-white"
+                    : "flex w-full cursor-pointer items-center justify-between rounded-lg border-0 bg-transparent px-3 py-2 text-xs font-medium text-stone-500 transition-colors hover:bg-stone-200/60 hover:text-stone-900 dark:text-stone-400 dark:hover:bg-white/8 dark:hover:text-white"
+                }
+                onClick={onToggleCollapse}
+              >
+                {!collapsed && <span>功能导航</span>}
+                {collapsed ? <IconLayoutSidebarRightCollapse size="1.25em" stroke="1.5" /> : <IconLayoutSidebarLeftCollapse size="1.25em" stroke="1.5" />}
+              </button>
+            </Tooltip>
+          </div>
+        )
+      )}
       <div className="w-full grow overflow-x-hidden overflow-y-auto">
         <Menu
           style={{ background: "transparent", borderInlineEnd: "none" }}

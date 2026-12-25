@@ -25,37 +25,28 @@ func Strong(p string) bool {
 		return false
 	}
 	lower := strings.ToLower(p)
-	for _, weak := range []string{"password123456", "admin123456", "qwerty123456", "1234567890", "opsnote123", "certimate123", "letmein123"} {
+	for _, weak := range []string{"password123456", "admin123456", "adminadmin", "qwerty123456", "1234567890", "opsnote123", "certimate123", "letmein123"} {
 		if strings.Contains(lower, weak) {
 			return false
 		}
 	}
-	var kinds [4]bool
-	for _, r := range p {
-		switch {
-		case unicode.IsControl(r):
+	var first rune
+	allSame := true
+	for i, r := range p {
+		if unicode.IsControl(r) {
 			return false
-		case unicode.IsUpper(r):
-			kinds[0] = true
-		case unicode.IsLower(r):
-			kinds[1] = true
-		case unicode.IsDigit(r):
-			kinds[2] = true
-		default:
-			kinds[3] = true
+		}
+		if i == 0 {
+			first = r
+		} else if r != first {
+			allSame = false
 		}
 	}
-	n := 0
-	for _, ok := range kinds {
-		if ok {
-			n++
-		}
-	}
-	return n >= 3
+	return !allSame
 }
 
 const (
-	Policy          = "密码至少 8 个字符，不超过 72 字节，包含大小写字母、数字、符号中的至少三类，避开常用弱密码"
+	Policy          = "密码需 8～72 位字符，不能全为相同字符或使用常见默认弱密码"
 	DefaultUsername = "admin"
 	DefaultPassword = "1234567890"
 )

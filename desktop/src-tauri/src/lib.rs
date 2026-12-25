@@ -23,9 +23,12 @@ pub fn run() {
         }))
         .invoke_handler(tauri::generate_handler![
             commands::get_runtime_status,
+            commands::get_desktop_settings,
+            commands::set_minimize_to_tray,
             commands::restart_sidecar,
             commands::open_runtime_dir,
             commands::switch_mode,
+            commands::quit_app,
         ])
         .setup(|app| {
             let paths = DesktopPaths::resolve(app.handle())

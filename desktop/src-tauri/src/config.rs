@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -61,6 +61,31 @@ pub struct DesktopPaths {
 
 impl DesktopPaths {
     pub fn resolve(app: &AppHandle) -> Result<Self, String> {
+        if let Some(install_dir) = std::env::current_exe()
+            .ok()
+            .and_then(|exe| exe.parent().map(|p| p.to_path_buf()))
+            .filter(|dir| is_dir_writable(dir))
+        {
+            let config_dir = install_dir.join("config");
+            let data_dir = install_dir.join("data");
+            let secret_dir = install_dir.join("secrets");
+            let logs_dir = install_dir.join("logs");
+
+            if fs::create_dir_all(&config_dir).is_ok()
+                && fs::create_dir_all(&data_dir).is_ok()
+                && fs::create_dir_all(&secret_dir).is_ok()
+                && fs::create_dir_all(&logs_dir).is_ok()
+            {
+                return Ok(Self {
+                    config_file: config_dir.join("desktop-config.json"),
+                    data_dir,
+                    master_key_file: secret_dir.join("master.key"),
+                    secret_dir,
+                    logs_dir,
+                });
+            }
+        }
+
         let config_dir = app
             .path()
             .app_config_dir()
@@ -86,6 +111,22 @@ impl DesktopPaths {
             secret_dir,
             logs_dir,
         })
+    }
+}
+
+fn is_dir_writable(dir: &Path) -> bool {
+    let probe = dir.join(".opsnote-write-probe");
+    match fs::OpenOptions::new()
+        .create(true)
+        .write(true)
+        .truncate(true)
+        .open(&probe)
+    {
+        Ok(_) => {
+            let _ = fs::remove_file(&probe);
+            true
+        }
+        Err(_) => false,
     }
 }
 

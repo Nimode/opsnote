@@ -199,3 +199,74 @@ func TestNativePasswordLoginRequiresCaptchaAndRecovers(t *testing.T) {
 		t.Fatal("MFA challenge disrupted")
 	}
 }
+
+func TestLoopbackSkipsCaptchaUntilRepeatedFailures(t *testing.T) {
+	t.Setenv("CERTIMATE_ADMIN_USERNAME", "admin")
+	t.Setenv("CERTIMATE_ADMIN_PASSWORD_FILE", "")
+	t.Setenv("CERTIMATE_ADMIN_PASSWORD", "Fixture-Password-Safe-42")
+	pb := core.NewBaseApp(core.BaseAppConfig{DataDir: t.TempDir()})
+	t.Cleanup(func() { _ = pb.ResetBootstrapState() })
+	if err := pb.Bootstrap(); err != nil {
+		t.Fatal(err)
+	}
+	if err := pb.RunAllMigrations(); err != nil {
+		t.Fatal(err)
+	}
+	p := &loginProtection{}
+	p.bind(pb)
+	r, err := apis.NewRouter(pb)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := pb.OnServe().Trigger(&core.ServeEvent{App: pb, Router: r}); err != nil {
+		t.Fatal(err)
+	}
+	mux, err := r.BuildMux()
+	if err != nil {
+		t.Fatal(err)
+	}
+	postLocal := func(path string, body map[string]any, status int) map[string]any {
+		t.Helper()
+		b, _ := json.Marshal(body)
+		request := httptest.NewRequest(http.MethodPost, path, bytes.NewReader(b))
+		request.Header.Set("Content-Type", "application/json")
+		request.RemoteAddr = "127.0.0.1:43210"
+		response := httptest.NewRecorder()
+		mux.ServeHTTP(response, request)
+		if response.Code != status {
+			t.Fatalf("%s: status %d: %s", path, response.Code, response.Body.String())
+		}
+		var out map[string]any
+		if err := json.Unmarshal(response.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+
+	identity := "admin@opsnote.local"
+	loginPath := "/api/collections/_superusers/auth-with-password"
+	status := postLocal("/api/security/login-captcha", map[string]any{"identity": identity}, 200)
+	if status["data"].(map[string]any)["required"] != false {
+		t.Fatal("loopback unexpectedly required captcha before failures")
+	}
+	okRes := postLocal(loginPath, map[string]any{"identity": identity, "password": "Fixture-Password-Safe-42"}, 200)
+	if okRes["token"] == nil {
+		t.Fatal("loopback login without captcha failed")
+	}
+	for i := 0; i < 6; i++ {
+		badRes := postLocal(loginPath, map[string]any{"identity": identity, "password": "wrong-password"}, 400)
+		if badRes["data"] != nil {
+			if m, ok := badRes["data"].(map[string]any); ok && m["captchaRequired"] == true {
+				t.Fatal("loopback unexpectedly required captcha after password failures")
+			}
+		}
+	}
+	statusAfter := postLocal("/api/security/login-captcha", map[string]any{"identity": identity}, 200)
+	if statusAfter["data"].(map[string]any)["required"] != false {
+		t.Fatal("loopback unexpectedly enabled captcha")
+	}
+	okAfterRes := postLocal(loginPath, map[string]any{"identity": identity, "password": "Fixture-Password-Safe-42"}, 200)
+	if okAfterRes["token"] == nil {
+		t.Fatal("loopback login was blocked after repeated failures")
+	}
+}

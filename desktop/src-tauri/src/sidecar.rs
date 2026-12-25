@@ -95,6 +95,32 @@ impl SidecarManager {
         self.inner.lock().unwrap().config.minimize_to_tray
     }
 
+    pub fn config_snapshot(&self) -> DesktopConfig {
+        self.inner.lock().unwrap().config.clone()
+    }
+
+    pub fn set_minimize_to_tray(&self, enabled: bool) -> Result<(), String> {
+        let mut guard = self.inner.lock().unwrap();
+        guard.config.minimize_to_tray = enabled;
+        save_config(&guard.paths, &guard.config)
+    }
+
+    pub fn active_data_dir(&self) -> PathBuf {
+        let anchor = self.paths().data_dir;
+        let plan_path = anchor.join(".opsnote-storage.json");
+        if let Ok(raw) = std::fs::read_to_string(&plan_path) {
+            if let Ok(val) = serde_json::from_str::<serde_json::Value>(&raw) {
+                if let Some(current) = val.get("current").and_then(|v| v.as_str()) {
+                    let candidate = PathBuf::from(current);
+                    if candidate.is_dir() {
+                        return candidate;
+                    }
+                }
+            }
+        }
+        anchor
+    }
+
     fn append_log(&self, line: String) {
         let mut guard = self.inner.lock().unwrap();
         if guard.recent_logs.len() >= MAX_RECENT_LOGS {
