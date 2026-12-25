@@ -1,0 +1,126 @@
+{
+  "$ns": "preset",
+
+  "text": {
+    "excceeded_warning": "The maximum number of presets has been reached"
+  },
+
+  "page": {
+    "heading": "Presets",
+    "subheading": "Presets are a set of reusable data snippets, for filling forms conveniently."
+  },
+
+  "action": {
+    "create.button": "Create preset",
+    "create.modal": {
+      "title": "Create preset"
+    },
+    "modify.menu": "Edit",
+    "modify.modal": {
+      "title": "Edit preset"
+    },
+    "delete.menu": "Delete",
+    "delete.modal": {
+      "title": "Delete \"{{name}}\"",
+      "content": "Are you sure want to delete this preset? <br>This action cannot be undone."
+    }
+  },
+
+  "props": {
+    "name": "Name",
+    "usage": {
+      "notification": {
+        "": "Notification template",
+        "tips": "You can use these preset notification subjects and messages in workflow notification nodes."
+      },
+      "script": {
+        "": "Script template",
+        "tips": "You can use these preset script commands in workflow deployment nodes (for <i>Local host</i>, <i>Remote host</i>, etc.)."
+      }
+    }
+  },
+
+  "form": {
+    "name": {
+      "label": "Preset name",
+      "placeholder": "Please enter preset name",
+      "errmsg": {
+        "duplicated": "The name already exists, please use a different one."
+      }
+    },
+    "notification_subject": {
+      "label": "Notification subject",
+      "placeholder": "Please enter notification subject"
+    },
+    "notification_message": {
+      "label": "Notification message",
+      "placeholder": "Please enter notification message"
+    },
+    "script_command": {
+      "label": "Script command",
+      "placeholder": "Please enter script command"
+    }
+  },
+
+  "builtin": {
+    "notification": {
+      "certificate_issued": {
+        "name": "Certificate issued or renewed",
+        "description": "Place after the certificate application node. For scheduled renewal, enable silent behavior to skip this notification when all preceding nodes were skipped.",
+        "subject": "SSL certificate issued · {{ $workflow.name }}",
+        "message": "A new certificate was issued.\nDomains {{ $certificate.subjectAltNames }}\nValid until {{ $certificate.notAfter }}\nWorkflow {{ $workflow.name }}\nRun ID {{ $run.id }}"
+      },
+      "certificate_expiring": {
+        "name": "Certificate expiring soon",
+        "description": "Place in the expiring branch of a certificate monitoring workflow to prompt a renewal and deployment check.",
+        "subject": "SSL certificate expiring soon · {{ $workflow.name }}",
+        "message": "The certificate is expiring soon. Check renewal and deployment.\nDomains {{ $certificate.subjectAltNames }}\nValid until {{ $certificate.notAfter }}\nFull days remaining {{ $certificate.daysLeft }}\nRun ID {{ $run.id }}"
+      },
+      "certificate_expired": {
+        "name": "Certificate expired",
+        "description": "Place in the expired branch of a certificate monitoring workflow.",
+        "subject": "SSL certificate expired · {{ $workflow.name }}",
+        "message": "The certificate has expired. Update it and check that the site serves the new certificate.\nDomains {{ $certificate.subjectAltNames }}\nExpired at {{ $certificate.notAfter }}\nWorkflow {{ $workflow.name }}\nRun ID {{ $run.id }}"
+      },
+      "certificate_deployed": {
+        "name": "Certificate deployment completed",
+        "description": "Place after a deployment node that uses a saved certificate or an earlier node's output.",
+        "subject": "SSL certificate deployment completed · {{ $workflow.name }}",
+        "message": "The certificate deployment node completed.\nWorkflow {{ $workflow.name }}\nRun ID {{ $run.id }}\nSent at {{ $now }}"
+      },
+      "workflow_failed": {
+        "name": "Workflow execution failed",
+        "description": "Place in the catch branch of an error handler to report the failed node and its error.",
+        "subject": "Workflow execution failed · {{ $workflow.name }}",
+        "message": "The workflow failed. Check its run logs.\nFailed node {{ $error.nodeName }}\nError {{ $error.message }}\nRun ID {{ $run.id }}\nSent at {{ $now }}"
+      }
+    },
+    "script": {
+      "nginx_reload": {
+        "name": "Validate and reload Nginx",
+        "description": "Use after local or SSH deployment on Linux. Validates the configuration before signaling the running Nginx instance to reload. The deployment account needs permission."
+      },
+      "apache_reload": {
+        "name": "Validate and gracefully reload Apache",
+        "description": "Use after local or SSH deployment on Linux. Uses apachectl to validate the configuration and perform a graceful reload. The deployment account needs permission."
+      },
+      "caddy_reload": {
+        "name": "Validate and reload Caddy",
+        "description": "Use after deployment on Linux with Caddy managed by systemd. Adjust the Caddyfile path and service name for the target host."
+      }
+    }
+  },
+
+  "dropdown": {
+    "notification": {
+      "button": "Use preset notification"
+    },
+    "script": {
+      "button": "Use preset script"
+    },
+    "option_group": {
+      "builtin": "Built-in templates",
+      "custom": "Customized templates"
+    }
+  }
+}

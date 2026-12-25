@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>OpsNote 运维手记</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f6f8fb;
+        --card: #ffffff;
+        --text: #111827;
+        --muted: #6b7280;
+        --border: #e5e7eb;
+        --primary: #2563eb;
+        --danger: #dc2626;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0f172a;
+          --card: #1e293b;
+          --text: #f8fafc;
+          --muted: #94a3b8;
+          --border: #334155;
+        }
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .card {
+        width: min(640px, 100%);
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        padding: 24px;
+        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 20px;
+      }
+      p {
+        margin: 0 0 16px;
+        color: var(--muted);
+        line-height: 1.6;
+        font-size: 14px;
+      }
+      .status {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 16px;
+        font-size: 14px;
+      }
+      .dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        background: var(--primary);
+      }
+      .dot.error {
+        background: var(--danger);
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-bottom: 16px;
+      }
+      button {
+        padding: 8px 14px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--text);
+        cursor: pointer;
+        font-size: 13px;
+      }
+      button.primary {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: #fff;
+      }
+      .remote-box {
+        border-top: 1px solid var(--border);
+        padding-top: 16px;
+        margin-top: 12px;
+      }
+      .remote-row {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      input {
+        flex: 1;
+        min-width: 0;
+        padding: 8px 10px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: transparent;
+        color: var(--text);
+      }
+      pre {
+        margin: 12px 0 0;
+        padding: 12px;
+        border-radius: 8px;
+        background: rgba(15, 23, 42, 0.06);
+        max-height: 220px;
+        overflow: auto;
+        font-size: 12px;
+        line-height: 1.5;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .hidden {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <h1>OpsNote 运维手记</h1>
+      <div class="status">
+        <span id="dot" class="dot"></span>
+        <span id="status-text">正在启动本地核心服务，请稍候…</span>
+      </div>
+      <p id="hint">关闭窗口后程序会保留在系统托盘继续执行自动续签与到期提醒。</p>
+
+      <div id="actions" class="actions hidden">
+        <button id="btn-retry" class="primary" type="button">重试启动</button>
+        <button id="btn-open-data" type="button">打开数据目录</button>
+        <button id="btn-open-secret" type="button">打开主密钥目录</button>
+        <button id="btn-open-logs" type="button">打开日志目录</button>
+      </div>
+
+      <div id="remote-box" class="remote-box hidden">
+        <p style="margin-bottom: 6px">如果本机已通过系统服务运行（如 8090 端口），或要连接远程服务，可直接切换为托管连接模式：</p>
+        <div class="remote-row">
+          <input id="remote-url" type="url" placeholder="http://127.0.0.1:8090" />
+          <button id="btn-use-remote" type="button">连接该地址</button>
+          <button id="btn-use-local" type="button">切回本地托管</button>
+        </div>
+      </div>
+
+      <pre id="logs" class="hidden"></pre>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

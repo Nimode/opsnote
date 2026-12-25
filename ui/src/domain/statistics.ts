@@ -1,0 +1,32 @@
+export type Statistics = {
+  domainTotal: number;
+  domainExpired: number;
+  domainExpiringSoon: number;
+  domainUnknown: number;
+  serverTotal: number;
+  serverExpired: number;
+  serverExpiringSoon: number;
+  serverUnknown: number;
+  certificateTotal: number;
+  certificateExpired: number;
+  certificateExpiringSoon: number;
+  workflowTotal: number;
+  workflowEnabled: number;
+  workflowDisabled: number;
+  workflowScheduled: number;
+  runs24h: number;
+  succeeded24h: number;
+  failed24h: number;
+  canceled24h: number;
+  running: number;
+  pending: number;
+  assetsWarningDays: number;
+  certificatesWarningDays: number;
+  updatedAt: string;
+  expiryItems: DashboardExpiry[];
+  recentRuns: DashboardRun[];
+  failedRuns: DashboardRun[];
+};
+
+export type DashboardExpiry = { id: string; kind: "domain" | "server" | "certificate"; name: string; expiresAt: string };
+export type DashboardRun = { id: string; workflowId: string; name: string; status: string; startedAt: string; endedAt: string };

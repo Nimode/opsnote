@@ -1,0 +1,126 @@
+{
+  "$ns": "preset",
+
+  "text": {
+    "excceeded_warning": "可创建的模板数量已达上限"
+  },
+
+  "page": {
+    "heading": "预设模板",
+    "subheading": "预设模板代表一组可复用的数据片段，可以快速填充特定表单。"
+  },
+
+  "action": {
+    "create.button": "新建模板",
+    "create.modal": {
+      "title": "新建模板"
+    },
+    "modify.menu": "编辑模板",
+    "modify.modal": {
+      "title": "编辑模板"
+    },
+    "delete.menu": "删除模板",
+    "delete.modal": {
+      "title": "删除「{{name}}」",
+      "content": "确定要删除该模板吗？<br>注意此操作不可撤销，请谨慎操作。"
+    }
+  },
+
+  "props": {
+    "name": "名称",
+    "usage": {
+      "notification": {
+        "": "通知模板",
+        "tips": "你可以在工作流的通知节点中使用这些预设的通知主题和内容。"
+      },
+      "script": {
+        "": "脚本模板",
+        "tips": "你可以在工作流的部署节点（如本地主机、SSH 远程主机等）中使用这些预设的脚本命令。"
+      }
+    }
+  },
+
+  "form": {
+    "name": {
+      "label": "模板名称",
+      "placeholder": "请输入模板名称",
+      "errmsg": {
+        "duplicated": "该名称已存在，请使用其他名称。"
+      }
+    },
+    "notification_subject": {
+      "label": "通知主题",
+      "placeholder": "请输入通知主题"
+    },
+    "notification_message": {
+      "label": "通知内容",
+      "placeholder": "请输入通知内容"
+    },
+    "script_command": {
+      "label": "脚本命令",
+      "placeholder": "请输入脚本命令"
+    }
+  },
+
+  "builtin": {
+    "notification": {
+      "certificate_issued": {
+        "name": "证书签发或续签成功",
+        "description": "放在申请证书节点之后。定时续签工作流可启用通知的静默行为，在前序节点均跳过时静默。",
+        "subject": "SSL 证书签发成功 · {{ $workflow.name }}",
+        "message": "已取得新证书。\n域名 {{ $certificate.subjectAltNames }}\n有效期至 {{ $certificate.notAfter }}\n工作流 {{ $workflow.name }}\n运行 ID {{ $run.id }}"
+      },
+      "certificate_expiring": {
+        "name": "证书即将到期",
+        "description": "放在证书监测工作流的即将到期分支，提醒检查续签与部署。",
+        "subject": "SSL 证书即将到期 · {{ $workflow.name }}",
+        "message": "证书即将到期，请检查续签与部署。\n域名 {{ $certificate.subjectAltNames }}\n有效期至 {{ $certificate.notAfter }}\n剩余整天数 {{ $certificate.daysLeft }}\n运行 ID {{ $run.id }}"
+      },
+      "certificate_expired": {
+        "name": "证书已过期",
+        "description": "放在证书监测工作流的已过期分支。",
+        "subject": "SSL 证书已过期 · {{ $workflow.name }}",
+        "message": "证书已过期，请更新证书并确认站点已使用新证书。\n域名 {{ $certificate.subjectAltNames }}\n到期时间 {{ $certificate.notAfter }}\n工作流 {{ $workflow.name }}\n运行 ID {{ $run.id }}"
+      },
+      "certificate_deployed": {
+        "name": "证书部署完成",
+        "description": "放在部署证书节点之后，适用于选用证书记录或引用前序节点输出的部署。",
+        "subject": "SSL 证书部署完成 · {{ $workflow.name }}",
+        "message": "证书部署节点已完成。\n工作流 {{ $workflow.name }}\n运行 ID {{ $run.id }}\n通知时间 {{ $now }}"
+      },
+      "workflow_failed": {
+        "name": "工作流执行失败",
+        "description": "放在异常捕获节点的异常分支，报告失败节点和错误信息。",
+        "subject": "工作流执行失败 · {{ $workflow.name }}",
+        "message": "工作流执行失败，请查看运行日志。\n失败节点 {{ $error.nodeName }}\n错误信息 {{ $error.message }}\n运行 ID {{ $run.id }}\n通知时间 {{ $now }}"
+      }
+    },
+    "script": {
+      "nginx_reload": {
+        "name": "Nginx 校验并重载",
+        "description": "用于 Linux 本机或 SSH 的部署后脚本。校验 Nginx 配置成功后，向运行中的 Nginx 发送重载信号。执行账户需有对应权限。"
+      },
+      "apache_reload": {
+        "name": "Apache 校验并平滑重载",
+        "description": "用于 Linux 本机或 SSH 的部署后脚本。使用 apachectl 校验并平滑重载，执行账户需有对应权限。"
+      },
+      "caddy_reload": {
+        "name": "Caddy 校验并重载",
+        "description": "用于使用 systemd 管理 Caddy 的 Linux 主机。按实际配置调整 Caddyfile 路径和服务名。"
+      }
+    }
+  },
+
+  "dropdown": {
+    "notification": {
+      "button": "使用预设通知"
+    },
+    "script": {
+      "button": "使用预设脚本"
+    },
+    "option_group": {
+      "builtin": "内置模板",
+      "custom": "自定义模板"
+    }
+  }
+}

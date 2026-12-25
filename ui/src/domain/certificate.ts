@@ -1,0 +1,53 @@
+import { type WorkflowModel } from "./workflow";
+
+export interface CertificateModel extends BaseModel {
+  source: string;
+  certificate: string;
+  privateKey: string;
+  serialNumber: string;
+  subjectName: string;
+  subjectAltNames: string;
+  issuerName: string;
+  issuerOrg: string;
+  keyAlgorithm: string;
+  validationPolicy: string;
+  validityNotBefore: ISO8601String;
+  validityNotAfter: ISO8601String;
+  isRenewed: boolean;
+  isRevoked: boolean;
+  workflowRef: string;
+  expand?: {
+    workflowRef?: Pick<WorkflowModel, "id" | "name" | "description">;
+  };
+}
+
+export type CertificateSnapshot = Pick<
+  CertificateModel,
+  | "certificate"
+  | "serialNumber"
+  | "subjectName"
+  | "subjectAltNames"
+  | "issuerName"
+  | "issuerOrg"
+  | "keyAlgorithm"
+  | "validityNotBefore"
+  | "validityNotAfter"
+  | "isRevoked"
+>;
+
+export type CertificateDetailData = CertificateSnapshot & Pick<CertificateModel, "id" | "deleted"> & Partial<Pick<CertificateModel, "updated">>;
+
+export const CERTIFICATE_SOURCES = Object.freeze({
+  REQUEST: "request",
+  UPLOAD: "upload",
+} as const);
+
+export type CertificateSourceType = (typeof CERTIFICATE_SOURCES)[keyof typeof CERTIFICATE_SOURCES];
+
+export const CERTIFICATE_FORMATS = Object.freeze({
+  PEM: "PEM",
+  PFX: "PFX",
+  JKS: "JKS",
+} as const);
+
+export type CertificateFormatType = (typeof CERTIFICATE_FORMATS)[keyof typeof CERTIFICATE_FORMATS];

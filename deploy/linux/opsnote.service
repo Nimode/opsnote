@@ -1,0 +1,24 @@
+[Unit]
+Description=OpsNote domain and certificate manager
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=opsnote
+Group=opsnote
+WorkingDirectory=/opt/opsnote
+Environment=TZ=Asia/Shanghai
+EnvironmentFile=-/etc/opsnote/opsnote.env
+ExecStart=/opt/opsnote/opsnote serve --dir /var/lib/opsnote --http 127.0.0.1:8090
+Restart=always
+RestartSec=5s
+TimeoutStopSec=60s
+LimitNOFILE=4096
+UMask=0077
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=opsnote
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,548 @@
+package engine
+
+import (
+	"crypto/x509"
+	"fmt"
+	"log/slog"
+	"math"
+	"reflect"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/go-acme/lego/v5/acme/api"
+	"github.com/go-acme/lego/v5/lego"
+	"github.com/samber/lo"
+	"github.com/xhit/go-str2duration/v2"
+
+	"github.com/certimate-go/certimate/internal/certacme"
+	"github.com/certimate-go/certimate/internal/domain"
+	"github.com/certimate-go/certimate/internal/repository"
+	"github.com/certimate-go/certimate/internal/settings"
+	"github.com/certimate-go/certimate/internal/tools/mproc"
+	xcert "github.com/certimate-go/certimate/pkg/utils/cert"
+	xcertkey "github.com/certimate-go/certimate/pkg/utils/cert/key"
+	xenv "github.com/certimate-go/certimate/pkg/utils/env"
+)
+
+var envMultiProc = true
+
+func init() {
+	envMultiProc = xenv.GetOrDefaultBool("CERTIMATE_WORKFLOW_MULTIPROC", true)
+}
+
+const (
+	BizApplyKeySourceAuto   = "auto"
+	BizApplyKeySourceReuse  = "reuse"
+	BizApplyKeySourceCustom = "custom"
+)
+
+/**
+ * Outputs:
+ *   - ref: "certificate": string
+ *
+ * Variables:
+ *   - "node.skipped": boolean
+ *   - "certificate.commanName": string
+ *   - "certificate.subjectAltNames": string
+ *   - "certificate.notBefore": datetime
+ *   - "certificate.notAfter": datetime
+ *   - "certificate.secondsLeft": number
+ *   - "certificate.hoursLeft": number
+ *   - "certificate.daysLeft": number
+ *   - "certificate.validity": boolean
+ */
+type bizApplyNodeExecutor struct {
+	nodeExecutor
+
+	accessRepo        accessRepository
+	certificateRepo   certificateRepository
+	wfoutputRepo      issuanceOutputRepository
+	obtainCertificate func(*NodeExecutionContext, *domain.WorkflowNodeConfigForBizApply, *domain.Certificate) (*certacme.ObtainCertificateResponse, error)
+}
+
+func (ne *bizApplyNodeExecutor) Execute(execCtx *NodeExecutionContext) (*NodeExecutionResult, error) {
+	execRes := newNodeExecutionResult(execCtx.Node)
+
+	nodeCfg := execCtx.Node.Data.Config.AsBizApply()
+	ne.logger.Info("ready to request certificate ...", slog.String("provider", nodeCfg.Provider))
+
+	// 查询上次执行结果
+	lastOutput, lastCertificate, err := ne.getLastOutputArtifacts(execCtx)
+	if err != nil {
+		return execRes, err
+	} else {
+		if lastOutput != nil {
+			ne.logger.Info(fmt.Sprintf("found last node output #%s record", lastOutput.RunId))
+		}
+
+		if lastCertificate != nil {
+			ne.setOuputsOfResult(execCtx, execRes, lastCertificate, false)
+			ne.setVariablesOfResult(execCtx, execRes, lastCertificate)
+			ne.logger.Info(fmt.Sprintf("found last certificate #%s record", lastCertificate.Id))
+		}
+	}
+
+	// 检测是否可以跳过本次执行
+	if skippable, reason := ne.checkCanSkip(execCtx, lastOutput, lastCertificate); skippable {
+		ne.logger.Info(fmt.Sprintf("skip this application, because %s", reason))
+
+		execRes.AddVariableWithScope(execCtx.Node.Id, stateVarKeyNodeSkipped, true, stateValTypeBoolean)
+		return execRes, nil
+	} else {
+		if reason != "" {
+			ne.logger.Info(fmt.Sprintf("re-apply, because %s", reason))
+		} else {
+			ne.logger.Info("no found last requested certificate, begin to apply")
+		}
+
+		execRes.AddVariableWithScope(execCtx.Node.Id, stateVarKeyNodeSkipped, false, stateValTypeBoolean)
+	}
+
+	// 申请证书
+	obtainResp, err := ne.obtainCertificate(execCtx, &nodeCfg, lastCertificate)
+	if err != nil {
+		return execRes, err
+	}
+
+	// 保存证书实体
+	certificate := &domain.Certificate{
+		Source:             domain.CertificateSourceTypeRequest,
+		Certificate:        obtainResp.FullChainCertificate,
+		PrivateKey:         obtainResp.PrivateKey,
+		IssuerCertificate:  obtainResp.IssuerCertificate,
+		CA:                 obtainResp.CAProvider.String(),
+		ACMEAccountUrl:     obtainResp.ACMEAccountUrl,
+		ACMECertificateUrl: obtainResp.ACMECertificateUrl,
+		WorkflowId:         execCtx.WorkflowId,
+		WorkflowRunId:      execCtx.RunId,
+		WorkflowNodeId:     execCtx.Node.Id,
+	}
+	certificate.PopulateFromPEM(obtainResp.FullChainCertificate, obtainResp.PrivateKey)
+	if certificate, err := ne.certificateRepo.Save(execCtx.Context(), certificate); err != nil {
+		ne.logger.Warn("could not save certificate")
+		return execRes, err
+	} else {
+		ne.logger.Info("certificate saved", slog.String("recordId", certificate.Id))
+	}
+
+	// 保存 ARI 替换状态
+	if lastCertificate != nil && obtainResp.ARIReplaced {
+		lastCertificate.IsRenewed = true
+		ne.certificateRepo.Save(execCtx.Context(), lastCertificate)
+	}
+
+	// 节点输出
+	ne.setOuputsOfResult(execCtx, execRes, certificate, true)
+	ne.setVariablesOfResult(execCtx, execRes, certificate)
+
+	ne.logger.Info("application completed")
+	return execRes, nil
+}
+
+func (ne *bizApplyNodeExecutor) getLastOutputArtifacts(execCtx *NodeExecutionContext) (*domain.WorkflowOutput, *domain.Certificate, error) {
+	lastOutput, err := ne.wfoutputRepo.GetLastIssuance(execCtx.Context(), execCtx.WorkflowId, execCtx.Node.Id)
+	if err != nil && !domain.IsRecordNotFoundError(err) {
+		return nil, nil, fmt.Errorf("failed to get last output record of node #%s: %w", execCtx.Node.Id, err)
+	}
+
+	if lastOutput != nil {
+		var lastCertificate *domain.Certificate
+		var certificateId string
+		for _, output := range lastOutput.Outputs {
+			if output != nil && output.Name == "certificate" && output.Type == stateIOTypeRef {
+				if id, ok := strings.CutPrefix(output.Value, domain.CollectionNameCertificate+"#"); ok {
+					certificateId = id
+					break
+				}
+			}
+		}
+		if certificateId != "" {
+			lastCertificate, err = ne.certificateRepo.GetById(execCtx.Context(), certificateId)
+		} else {
+			lastCertificate, err = ne.certificateRepo.GetByWorkflowRunIdAndNodeId(execCtx.Context(), lastOutput.RunId, lastOutput.NodeId)
+		}
+		if err != nil && !domain.IsRecordNotFoundError(err) {
+			return lastOutput, nil, fmt.Errorf("failed to get last certificate record of node #%s: %w", execCtx.Node.Id, err)
+		}
+		if lastCertificate != nil && (lastCertificate.Source != domain.CertificateSourceTypeRequest ||
+			lastCertificate.WorkflowId != execCtx.WorkflowId || lastCertificate.WorkflowNodeId != execCtx.Node.Id) {
+			lastCertificate = nil
+		}
+
+		return lastOutput, lastCertificate, nil
+	}
+
+	return lastOutput, nil, nil
+}
+
+func (ne *bizApplyNodeExecutor) checkCanSkip(execCtx *NodeExecutionContext, lastOutput *domain.WorkflowOutput, lastCertificate *domain.Certificate) (_skip bool, _reason string) {
+	if lastOutput != nil && !reflect.DeepEqual(execCtx.Node.Data.Config["_assetSnapshot"], lastOutput.NodeConfig["_assetSnapshot"]) {
+		return false, "referenced asset changed"
+	}
+	thisNodeCfg := execCtx.Node.Data.Config.AsBizApply()
+
+	if lastOutput != nil && lastOutput.Succeeded {
+		// 比较和上次申请时的关键配置（即影响证书签发的）参数是否一致
+		lastNodeCfg := lastOutput.NodeConfig.AsBizApply()
+
+		if !slices.Equal(thisNodeCfg.Domains, lastNodeCfg.Domains) {
+			return false, "the configuration item 'Domains' changed"
+		}
+		if !slices.Equal(thisNodeCfg.IPAddrs, lastNodeCfg.IPAddrs) {
+			return false, "the configuration item 'IPAddrs' changed"
+		}
+		if thisNodeCfg.ContactEmail != lastNodeCfg.ContactEmail {
+			return false, "the configuration item 'ContactEmail' changed"
+		}
+		if thisNodeCfg.Provider != lastNodeCfg.Provider {
+			return false, "the configuration item 'Provider' changed"
+		}
+		if thisNodeCfg.ProviderAccessId != lastNodeCfg.ProviderAccessId {
+			return false, "the configuration item 'ProviderAccessId' changed"
+		}
+		if !reflect.DeepEqual(thisNodeCfg.ProviderConfig, lastNodeCfg.ProviderConfig) {
+			return false, "the configuration item 'ProviderConfig' changed"
+		}
+		if thisNodeCfg.CAProvider != lastNodeCfg.CAProvider {
+			return false, "the configuration item 'CAProvider' changed"
+		}
+		if thisNodeCfg.CAProviderAccessId != lastNodeCfg.CAProviderAccessId {
+			return false, "the configuration item 'CAProviderAccessId' changed"
+		}
+		if !reflect.DeepEqual(thisNodeCfg.CAProviderConfig, lastNodeCfg.CAProviderConfig) {
+			return false, "the configuration item 'CAProviderConfig' changed"
+		}
+		if thisNodeCfg.KeyAlgorithm != lastNodeCfg.KeyAlgorithm {
+			return false, "the configuration item 'KeyAlgorithm' changed"
+		}
+		if thisNodeCfg.KeySource == BizApplyKeySourceCustom && thisNodeCfg.KeyContent != lastNodeCfg.KeyContent {
+			return false, "the configuration item 'KeyContent' changed"
+		}
+		if thisNodeCfg.ValidityLifetime != lastNodeCfg.ValidityLifetime {
+			return false, "the configuration item 'ValidityLifetime' changed"
+		}
+		if thisNodeCfg.PreferredChain != lastNodeCfg.PreferredChain {
+			return false, "the configuration item 'PreferredChain' changed"
+		}
+		if thisNodeCfg.ACMEProfile != lastNodeCfg.ACMEProfile {
+			return false, "the configuration item 'ACMEProfile' changed"
+		}
+		if thisNodeCfg.DisableCommonName != lastNodeCfg.DisableCommonName {
+			return false, "the configuration item 'DisableCommonName' changed"
+		}
+	}
+
+	if lastCertificate != nil {
+		if lastCertificate.IsRevoked {
+			return false, "the last requested certificate has been revoked"
+		}
+
+		renewalInterval := time.Duration(thisNodeCfg.SkipBeforeExpiryDays) * time.Hour * 24
+		expirationTime := time.Until(lastCertificate.ValidityNotAfter)
+		daysLeft := int(math.Floor(expirationTime.Hours() / 24))
+		if expirationTime > renewalInterval {
+			daysUntilRenewal := int(math.Ceil((expirationTime - renewalInterval).Hours() / 24))
+			return true, fmt.Sprintf("the last requested certificate expires in %d day(s), a renewal will be performed when the remaining validity is less than %d day(s), and the next renewal will be in %d day(s)", daysLeft, thisNodeCfg.SkipBeforeExpiryDays, daysUntilRenewal)
+		}
+
+		return false, fmt.Sprintf("the last requested certificate expires in %d day(s), the renewal window period has been reached", daysLeft)
+	}
+
+	return false, ""
+}
+
+func (ne *bizApplyNodeExecutor) execObtainCertificate(execCtx *NodeExecutionContext, nodeCfg *domain.WorkflowNodeConfigForBizApply, lastCertificate *domain.Certificate) (*certacme.ObtainCertificateResponse, error) {
+	// 读取私钥算法
+	// 如果复用私钥，则保持算法一致
+	keyAlgorithm := domain.CertificateKeyAlgorithmType(nodeCfg.KeyAlgorithm)
+	switch nodeCfg.KeySource {
+	case BizApplyKeySourceAuto:
+		break
+	case BizApplyKeySourceReuse:
+		if lastCertificate != nil {
+			keyAlgorithm = lastCertificate.KeyAlgorithm
+		}
+	case BizApplyKeySourceCustom:
+		privkey, err := xcert.ParsePrivateKeyFromPEM(nodeCfg.KeyContent)
+		if err != nil {
+			return nil, fmt.Errorf("could not parse custom private key: %w", err)
+		} else {
+			privkeyAlg, privkeySize, _ := xcertkey.GetPrivateKeyAlgorithm(privkey)
+			switch privkeyAlg {
+			case x509.RSA:
+				if nodeCfg.KeyAlgorithm != fmt.Sprintf("RSA%d", privkeySize) {
+					return nil, fmt.Errorf("could not parse custom private key: unsupported algorithm or key size")
+				}
+			case x509.ECDSA:
+				if nodeCfg.KeyAlgorithm != fmt.Sprintf("EC%d", privkeySize) {
+					return nil, fmt.Errorf("could not parse custom private key: unsupported algorithm or key size")
+				}
+			default:
+				return nil, fmt.Errorf("could not parse custom private key: unsupported algorithm")
+			}
+		}
+	}
+
+	// 读取质询提供商授权
+	providerAccessConfig := make(map[string]any)
+	if nodeCfg.ProviderAccessId != "" {
+		if access, err := ne.accessRepo.GetById(execCtx.Context(), nodeCfg.ProviderAccessId); err != nil {
+			return nil, fmt.Errorf("failed to get access #%s record: %w", nodeCfg.ProviderAccessId, err)
+		} else {
+			providerAccessConfig = access.Config
+		}
+	}
+
+	// 读取证书颁发机构授权
+	caAccessConfig := make(map[string]any)
+	var caAccess *domain.Access
+	if nodeCfg.CAProviderAccessId != "" {
+		access, err := ne.accessRepo.GetById(execCtx.Context(), nodeCfg.CAProviderAccessId)
+		if err != nil {
+			return nil, fmt.Errorf("failed to get access #%s record: %w", nodeCfg.CAProviderAccessId, err)
+		}
+		caAccess = access
+		caAccessConfig = access.Config
+	}
+
+	caAccessHadEAB := false
+	if caAccess != nil {
+		if v, _ := caAccess.Config["eabKid"].(string); v != "" {
+			caAccessHadEAB = true
+		}
+	}
+	globalHadEAB := false
+	if nodeCfg.CAProvider == "" {
+		globalSettingsForSSLProvider := settings.GetGlobalSettingsForSSLProvider()
+		if providerConfig := globalSettingsForSSLProvider.Configs[globalSettingsForSSLProvider.Provider]; providerConfig != nil {
+			if v, _ := providerConfig["eabKid"].(string); v != "" {
+				globalHadEAB = true
+			}
+		}
+	}
+
+	// 初始化 ACME 配置项
+	acmeOpts := &certacme.ACMEConfigOptions{
+		CAProvider:               domain.CAProviderType(nodeCfg.CAProvider),
+		CAProviderAccessConfig:   caAccessConfig,
+		CAProviderExtendedConfig: nodeCfg.CAProviderConfig,
+		CertifierKeyAlgorithm:    keyAlgorithm,
+	}
+	acmeCfg, err := certacme.CreateACMEConfig(execCtx.Context(), acmeOpts)
+	if err != nil {
+		ne.logger.Warn("could not initialize acme config")
+		return nil, err
+	} else {
+		ne.logger.Info("acme config initialized", slog.String("acmeDirUrl", acmeCfg.CADirUrl))
+	}
+
+	// 初始化 ACME 账户
+	// 注意此步骤仍需在主进程中进行，以保证并发安全
+	acmeAcct, err := certacme.CreateACMEAccountWithSingleFlight(execCtx.Context(), acmeCfg, nodeCfg.ContactEmail)
+	if err != nil {
+		ne.logger.Warn("could not initialize acme account")
+		return nil, err
+	} else {
+		ne.logger.Info("acme account initialized", slog.String("acmeAcctUrl", acmeAcct.ACMEAccountUrl))
+	}
+
+	if acmeCfg.EABKid != "" {
+		if caAccess != nil && !caAccessHadEAB {
+			caAccess.Config["eabKid"] = acmeCfg.EABKid
+			caAccess.Config["eabHmacKey"] = acmeCfg.EABHmacKey
+			if _, err := ne.accessRepo.Save(execCtx.Context(), caAccess); err != nil {
+				ne.logger.Warn("could not persist the acquired acme eab credentials to the access record")
+			}
+		} else if nodeCfg.CAProvider == "" && !globalHadEAB {
+			globalSettingsForSSLProvider := settings.GetGlobalSettingsForSSLProvider()
+			providerConfig := globalSettingsForSSLProvider.Configs[acmeCfg.CAProvider]
+			if providerConfig == nil {
+				providerConfig = map[string]any{}
+			}
+			providerConfig["eabKid"] = acmeCfg.EABKid
+			providerConfig["eabHmacKey"] = acmeCfg.EABHmacKey
+			globalSettingsForSSLProvider.Configs[acmeCfg.CAProvider] = providerConfig
+			if err := settings.SetGlobalSettingsForSSLProvider(&globalSettingsForSSLProvider); err != nil {
+				ne.logger.Warn("could not persist the acquired acme eab credentials to the global settings")
+			}
+		}
+	}
+
+	// 构造证书申请请求
+	obtainReq := &certacme.ObtainCertificateRequest{
+		DomainOrIPs:    lo.Concat(nodeCfg.Domains, nodeCfg.IPAddrs),
+		PrivateKeyType: keyAlgorithm.LegoKeyType(),
+		PrivateKeyPEM: lo.
+			If(nodeCfg.KeySource == BizApplyKeySourceAuto, "").
+			ElseF(func() string {
+				switch nodeCfg.KeySource {
+				case BizApplyKeySourceReuse:
+					if lastCertificate != nil {
+						return lastCertificate.PrivateKey
+					}
+				case BizApplyKeySourceCustom:
+					return nodeCfg.KeyContent
+				}
+				return ""
+			}),
+		ValidityNotAfter: lo.
+			If(nodeCfg.ValidityLifetime == "", time.Time{}).
+			ElseF(func() time.Time {
+				duration, err := str2duration.ParseDuration(nodeCfg.ValidityLifetime)
+				if err != nil {
+					return time.Time{}
+				}
+				return time.Now().Add(duration)
+			}),
+		NoCommonName:           nodeCfg.DisableCommonName,
+		ChallengeType:          nodeCfg.ChallengeType,
+		Provider:               domain.ACMEChallengeProviderType(nodeCfg.Provider),
+		ProviderAccessConfig:   providerAccessConfig,
+		ProviderExtendedConfig: nodeCfg.ProviderConfig,
+		DisableFollowCNAME:     nodeCfg.DisableFollowCNAME,
+		Nameservers:            nodeCfg.Nameservers,
+		DnsPropagationWait:     nodeCfg.DnsPropagationWait,
+		DnsPropagationTimeout:  nodeCfg.DnsPropagationTimeout,
+		DnsTTL:                 nodeCfg.DnsTTL,
+		HttpDelayWait:          nodeCfg.HttpDelayWait,
+		PreferredChain:         nodeCfg.PreferredChain,
+		ACMEProfile:            nodeCfg.ACMEProfile,
+		ARIReplacesAccountUrl: lo.
+			If(nodeCfg.DisableARI || lastCertificate == nil, "").
+			ElseF(func() string {
+				if lastCertificate.IsRenewed {
+					return ""
+				}
+				return lastCertificate.ACMEAccountUrl
+			}),
+		ARIReplacesCertId: lo.
+			If(nodeCfg.DisableARI || lastCertificate == nil, "").
+			ElseF(func() string {
+				if lastCertificate.IsRenewed {
+					return ""
+				}
+
+				newCertSan := slices.Clone(nodeCfg.Domains)
+				oldCertSan := strings.Split(lastCertificate.SubjectAltNames, ";")
+				slices.Sort(newCertSan)
+				slices.Sort(oldCertSan)
+				if !slices.Equal(newCertSan, oldCertSan) {
+					return ""
+				}
+
+				oldCertX509, err := xcert.ParseCertificateFromPEM(lastCertificate.Certificate)
+				if err != nil {
+					return ""
+				}
+
+				oldARICertId, _ := api.MakeARICertID(oldCertX509)
+				return oldARICertId
+			}),
+	}
+
+	// 构造证书申请时所需的 lego 配置项
+	legoCertifierCfg := &lego.NewConfig(nil).Certificate
+	globalSettingsForPersistence := settings.GetGlobalSettingsForSSLProvider()
+	if globalSettingsForPersistence.Timeout > 0 {
+		legoCertifierCfg.Timeout = time.Duration(globalSettingsForPersistence.Timeout) * time.Second
+	}
+
+	// 如果启用多进程模式，发送指令
+	if envMultiProc {
+		type InData struct {
+			Request *certacme.ObtainCertificateRequest `json:"request,omitempty"`
+
+			LegoAccount         *certacme.ACMEAccount   `json:"legoAccount,omitempty"`
+			LegoCertifierConfig *lego.CertificateConfig `json:"legoCertifierConfig,omitempty"`
+		}
+
+		type OutData struct {
+			Response *certacme.ObtainCertificateResponse `json:"response"`
+		}
+
+		msender := mproc.NewSender[InData, OutData]("certapply", ne.logger)
+		moutput, err := msender.SendWithContext(execCtx.Context(), &InData{
+			Request: obtainReq,
+
+			LegoAccount:         acmeAcct,
+			LegoCertifierConfig: legoCertifierCfg,
+		})
+		if err != nil {
+			ne.logger.Warn("could not obtain certificate")
+			return nil, err
+		}
+
+		if moutput.Response != nil {
+			return moutput.Response, nil
+		} else {
+			panic("unreachable")
+		}
+	}
+
+	// 初始化 ACME 客户端
+	acmeClient, err := certacme.NewACMEClientWithAccount(acmeAcct, func(legoCfg *lego.Config) error {
+		legoCfg.Certificate = *legoCertifierCfg
+		return nil
+	})
+	if err != nil {
+		ne.logger.Warn("could not initialize acme client")
+		return nil, err
+	}
+
+	// 执行申请证书请求
+	obtainResp, err := acmeClient.ObtainCertificate(execCtx.Context(), obtainReq)
+	if err != nil {
+		ne.logger.Warn("could not obtain certificate")
+		return nil, err
+	}
+
+	return obtainResp, nil
+}
+
+func (ne *bizApplyNodeExecutor) setOuputsOfResult(execCtx *NodeExecutionContext, execRes *NodeExecutionResult, certificate *domain.Certificate, persistent bool) {
+	if certificate != nil {
+		key := "certificate"
+		value := fmt.Sprintf("%s#%s", domain.CollectionNameCertificate, certificate.Id)
+		if persistent {
+			execRes.AddOutputWithPersistent(stateIOTypeRef, key, value, stateValTypeString)
+		} else {
+			execRes.AddOutput(stateIOTypeRef, key, value, stateValTypeString)
+		}
+	}
+}
+
+func (ne *bizApplyNodeExecutor) setVariablesOfResult(execCtx *NodeExecutionContext, execRes *NodeExecutionResult, certificate *domain.Certificate) {
+	var vCommonName string
+	var vSubjectAltNames string
+	var vNotBefore time.Time
+	var vNotAfter time.Time
+
+	if certificate != nil {
+		vCommonName = strings.Split(certificate.SubjectAltNames, ";")[0]
+		vSubjectAltNames = certificate.SubjectAltNames
+		vNotBefore = certificate.ValidityNotBefore
+		vNotAfter = certificate.ValidityNotAfter
+	}
+
+	execRes.AddVariable(stateVarKeyCertificateDomain, vCommonName, stateValTypeString)
+	execRes.AddVariable(stateVarKeyCertificateDomains, vSubjectAltNames, stateValTypeString)
+	execRes.AddVariable(stateVarKeyCertificateCommonName, vCommonName, stateValTypeString)
+	execRes.AddVariable(stateVarKeyCertificateSubjectAltNames, vSubjectAltNames, stateValTypeString)
+	execRes.AddVariableWithScope(execCtx.Node.Id, stateVarKeyCertificateDomain, vCommonName, stateValTypeString)
+	execRes.AddVariableWithScope(execCtx.Node.Id, stateVarKeyCertificateDomains, vSubjectAltNames, stateValTypeString)
+	execRes.AddVariableWithScope(execCtx.Node.Id, stateVarKeyCertificateCommonName, vCommonName, stateValTypeString)
+	execRes.AddVariableWithScope(execCtx.Node.Id, stateVarKeyCertificateSubjectAltNames, vSubjectAltNames, stateValTypeString)
+	execRes.addCertificateValidityVariables(execCtx.Node.Id, vNotBefore, vNotAfter, time.Now())
+}
+
+func newBizApplyNodeExecutor() NodeExecutor {
+	executor := &bizApplyNodeExecutor{
+		nodeExecutor:    nodeExecutor{logger: slog.Default()},
+		accessRepo:      repository.NewAccessRepository(),
+		certificateRepo: repository.NewCertificateRepository(),
+		wfoutputRepo:    repository.NewWorkflowOutputRepository(),
+	}
+	executor.obtainCertificate = executor.execObtainCertificate
+	return executor
+}

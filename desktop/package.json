@@ -1,0 +1,14 @@
+{
+  "name": "@opsnote/desktop",
+  "private": true,
+  "version": "0.4.36",
+  "type": "module",
+  "scripts": {
+    "prepare:sidecar": "node scripts/prepare-sidecar.mjs",
+    "tauri": "tauri",
+    "build": "node scripts/prepare-sidecar.mjs && tauri build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.9.6"
+  }
+}

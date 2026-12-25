@@ -1,0 +1,183 @@
+package repository
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	secretstore "github.com/certimate-go/certimate/internal/security"
+
+	"github.com/certimate-go/certimate/internal/app"
+	"github.com/certimate-go/certimate/internal/domain"
+	"github.com/pocketbase/dbx"
+	"github.com/pocketbase/pocketbase/core"
+	"github.com/pocketbase/pocketbase/tools/types"
+)
+
+type WorkflowOutputRepository struct{}
+
+func NewWorkflowOutputRepository() *WorkflowOutputRepository {
+	return &WorkflowOutputRepository{}
+}
+
+func (r *WorkflowOutputRepository) GetByWorkflowIdAndNodeId(ctx context.Context, workflowId string, workflowNodeId string) (*domain.WorkflowOutput, error) {
+	records, err := app.GetApp().FindRecordsByFilter(
+		domain.CollectionNameWorkflowOutput,
+		"workflowRef={:workflowId} && nodeId={:nodeId}",
+		"-created,-id",
+		1, 0,
+		dbx.Params{"workflowId": workflowId},
+		dbx.Params{"nodeId": workflowNodeId},
+	)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, domain.ErrRecordNotFound
+		}
+		return nil, err
+	}
+	if len(records) == 0 {
+		return nil, domain.ErrRecordNotFound
+	}
+
+	return r.castRecordToModel(records[0])
+}
+
+// GetLastIssuance also considers the latest successful issuance retained when its history was deleted.
+func (r *WorkflowOutputRepository) GetLastIssuance(ctx context.Context, workflowId, nodeId string) (*domain.WorkflowOutput, error) {
+	live, err := r.GetByWorkflowIdAndNodeId(ctx, workflowId, nodeId)
+	if err != nil && !domain.IsRecordNotFoundError(err) {
+		return nil, err
+	}
+	var retained struct {
+		Id            string         `db:"output_id"`
+		RunId         string         `db:"run_id"`
+		CertificateId string         `db:"certificate_id"`
+		Config        string         `db:"sealed_config"`
+		Created       types.DateTime `db:"created"`
+	}
+	pb := app.GetApp()
+	err = pb.DB().NewQuery(`SELECT output_id, run_id, certificate_id, sealed_config, created
+		FROM _opsnote_workflow_issuance WHERE workflow_id = {:workflow} AND node_id = {:node}`).
+		WithContext(ctx).Bind(dbx.Params{"workflow": workflowId, "node": nodeId}).One(&retained)
+	if errors.Is(err, sql.ErrNoRows) {
+		if live != nil {
+			return live, nil
+		}
+		return nil, domain.ErrRecordNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	created := retained.Created.Time()
+	if live != nil && (live.CreatedAt.After(created) || (live.CreatedAt.Equal(created) && live.Id > retained.Id)) {
+		return live, nil
+	}
+	// The ciphertext remains bound to the original output ID after history cleanup.
+	plain, err := secretstore.Open(pb, retained.Config, domain.CollectionNameWorkflowOutput+"/"+retained.Id+"/nodeConfig")
+	if err != nil {
+		return nil, err
+	}
+	var config domain.WorkflowNodeConfig
+	if err := json.Unmarshal([]byte(plain), &config); err != nil {
+		return nil, err
+	}
+	return &domain.WorkflowOutput{
+		Meta:       domain.Meta{Id: retained.Id, CreatedAt: created},
+		WorkflowId: workflowId, RunId: retained.RunId, NodeId: nodeId, NodeConfig: config, Succeeded: true,
+		Outputs: []*domain.WorkflowOutputEntry{{Type: "ref", Name: "certificate", Value: domain.CollectionNameCertificate + "#" + retained.CertificateId}},
+	}, nil
+}
+
+func (r *WorkflowOutputRepository) GetByWorkflowRunIdAndNodeId(ctx context.Context, workflowRunId string, workflowNodeId string) (*domain.WorkflowOutput, error) {
+	records, err := app.GetApp().FindRecordsByFilter(
+		domain.CollectionNameWorkflowOutput,
+		"runRef={:workflowRunId} && nodeId={:nodeId}",
+		"-created",
+		1, 0,
+		dbx.Params{"workflowRunId": workflowRunId},
+		dbx.Params{"nodeId": workflowNodeId},
+	)
+	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, domain.ErrRecordNotFound
+		}
+		return nil, err
+	}
+	if len(records) == 0 {
+		return nil, domain.ErrRecordNotFound
+	}
+
+	return r.castRecordToModel(records[0])
+}
+
+func (r *WorkflowOutputRepository) Save(ctx context.Context, workflowOutput *domain.WorkflowOutput) (*domain.WorkflowOutput, error) {
+	record, err := r.saveRecord(workflowOutput)
+	if err != nil {
+		return workflowOutput, err
+	}
+
+	workflowOutput.Id = record.Id
+	workflowOutput.CreatedAt = record.GetDateTime("created").Time()
+	workflowOutput.UpdatedAt = record.GetDateTime("updated").Time()
+	return workflowOutput, nil
+}
+
+func (r *WorkflowOutputRepository) castRecordToModel(record *core.Record) (*domain.WorkflowOutput, error) {
+	if record == nil {
+		return nil, fmt.Errorf("the record is nil")
+	}
+
+	nodeConfig := make(domain.WorkflowNodeConfig)
+	if err := secretstore.DecodeJSON(app.GetApp(), record, "nodeConfig", &nodeConfig); err != nil {
+		return nil, fmt.Errorf("field 'nodeConfig' is malformed")
+	}
+
+	outputs := make([]*domain.WorkflowOutputEntry, 0)
+	if err := record.UnmarshalJSONField("outputs", &outputs); err != nil {
+		return nil, fmt.Errorf("field 'outputs' is malformed")
+	}
+
+	workflowOutput := &domain.WorkflowOutput{
+		Meta: domain.Meta{
+			Id:        record.Id,
+			CreatedAt: record.GetDateTime("created").Time(),
+			UpdatedAt: record.GetDateTime("updated").Time(),
+		},
+		WorkflowId: record.GetString("workflowRef"),
+		RunId:      record.GetString("runRef"),
+		NodeId:     record.GetString("nodeId"),
+		NodeConfig: nodeConfig,
+		Outputs:    outputs,
+		Succeeded:  record.GetBool("succeeded"),
+	}
+	return workflowOutput, nil
+}
+
+func (r *WorkflowOutputRepository) saveRecord(workflowOutput *domain.WorkflowOutput) (*core.Record, error) {
+	collection, err := app.GetApp().FindCollectionByNameOrId(domain.CollectionNameWorkflowOutput)
+	if err != nil {
+		return nil, err
+	}
+
+	var record *core.Record
+	if workflowOutput.Id == "" {
+		record = core.NewRecord(collection)
+	} else {
+		record, err = app.GetApp().FindRecordById(collection, workflowOutput.Id)
+		if err != nil {
+			return record, err
+		}
+	}
+	record.Set("workflowRef", workflowOutput.WorkflowId)
+	record.Set("runRef", workflowOutput.RunId)
+	record.Set("nodeId", workflowOutput.NodeId)
+	record.Set("nodeConfig", workflowOutput.NodeConfig)
+	record.Set("outputs", workflowOutput.Outputs)
+	record.Set("succeeded", workflowOutput.Succeeded)
+	if err := app.GetApp().Save(record); err != nil {
+		return record, err
+	}
+
+	return record, nil
+}

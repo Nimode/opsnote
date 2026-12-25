@@ -1,0 +1,184 @@
+/* NOTICE: There are layer conflicts between tailwindcss v4 and antd, hack for this. */
+/* @layer theme, base, antd, components, utilities; */
+/* @import "tailwindcss"; */
+
+@import "tailwindcss/theme.css";
+@import "tailwindcss/utilities.css";
+@import "antd/dist/reset.css";
+
+@custom-variant dark (&:where(.dark, .dark *));
+@source inline("gap-{0,{1..96}}");
+@source inline("grid-cols-{0,{1..12}}");
+
+@theme {
+  --color-background: var(---twColorBackground);
+  --color-foreground: var(---twColorForeground);
+  --color-primary: var(---twColorPrimary);
+  --color-info: var(---twColorInfo);
+  --color-success: var(---twColorSuccess);
+  --color-warning: var(---twColorWarning);
+  --color-error: var(---twColorError);
+}
+
+/* 资产列表随可用宽度重排，长域名、来源地址及标签在单元格内换行。 */
+.asset-list-table {
+  container-name: asset-list;
+  container-type: inline-size;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.asset-list-table .ant-table-cell {
+  min-width: 0;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.asset-list-table .ant-tag {
+  max-width: 100%;
+  margin-inline-end: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.asset-list-table .ant-space-item {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.asset-list-filters .ant-segmented {
+  max-width: 100%;
+}
+
+.asset-list-filters .ant-segmented-group {
+  flex-wrap: wrap;
+}
+
+.asset-list-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 24px;
+  margin: 0;
+  padding: 4px;
+}
+
+.asset-list-details > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.asset-list-details dt {
+  margin-bottom: 4px;
+  color: var(--color-text-tertiary, #888);
+  font-size: 12px;
+}
+
+.asset-list-details dd {
+  margin: 0;
+}
+
+@container asset-list (max-width: 760px) {
+  .ant-table-container > .ant-table-content > table,
+  .ant-table-tbody {
+    display: block;
+    width: 100%;
+  }
+
+  .ant-table-thead,
+  .ant-table-content colgroup {
+    display: none;
+  }
+
+  .ant-table-tbody > .ant-table-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: 12px 0;
+    border-bottom: 1px solid var(--color-border-secondary, #eee);
+  }
+
+  .ant-table-tbody > .ant-table-row > .ant-table-cell {
+    display: block;
+    width: auto;
+    padding: 8px 12px;
+    border: 0;
+  }
+
+  .ant-table-row > .ant-table-cell::before {
+    display: block;
+    margin-bottom: 6px;
+    color: var(--color-text-tertiary, #888);
+    font-size: 12px;
+    content: attr(aria-label);
+  }
+
+  .ant-table-row > .asset-list-cell-primary,
+  .ant-table-row > .asset-list-cell-actions {
+    grid-column: 1 / -1;
+  }
+
+  .ant-table-tbody > .ant-table-expanded-row {
+    display: block;
+  }
+
+  .ant-table-expanded-row > .ant-table-cell {
+    display: block;
+    width: 100%;
+  }
+}
+
+@container asset-list (max-width: 440px) {
+  .asset-list-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@layer base {
+  :root {
+    ---twColorBackground: #ffffff;
+    ---twColorForeground: #141414;
+    ---twColorPrimary: #f97316;
+    ---twColorInfo: #478ce6;
+    ---twColorSuccess: #59ab5c;
+    ---twColorWarning: #daa93e;
+    ---twColorError: #e5534b;
+  }
+
+  .dark {
+    ---twColorBackground: #17191c;
+    ---twColorForeground: #fafaf9;
+    ---twColorPrimary: #ea580c;
+    ---twColorInfo: #0969da;
+    ---twColorSuccess: #1a7f37;
+    ---twColorWarning: #eac54f;
+    ---twColorError: #d1242f;
+  }
+}
+
+@layer base {
+  /* Reset ol, ul, dl */
+  ol,
+  ul,
+  dl {
+    margin-left: 0;
+    margin-right: 0;
+    padding-left: 1.25em;
+  }
+
+  /* Fix non-antd icon's position not correct */
+  .ant-btn > .ant-btn-icon,
+  svg.tabler-icon,
+  svg.icon {
+    line-height: 1;
+  }
+
+  /* Fix antd drawer title overflow */
+  .ant-drawer .ant-drawer-title {
+    overflow: hidden;
+  }
+}
+
+@layer components {
+  .container {
+    @apply mx-auto max-w-320;
+  }
+}
