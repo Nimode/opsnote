@@ -77,8 +77,12 @@ const RootApp = () => {
           padding: 16,
           paddingXS: 8,
           paddingXXS: 6,
+          borderRadius: 10,
         },
         components: {
+          Card: {
+            borderRadiusLG: 14,
+          },
           Layout: {
             ...antdTheme?.components?.Layout,
             bodyBg: "transparent",

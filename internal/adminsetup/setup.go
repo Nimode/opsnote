@@ -54,7 +54,11 @@ func Strong(p string) bool {
 	return n >= 3
 }
 
-const Policy = "密码至少 8 个字符，不超过 72 字节，包含大小写字母、数字、符号中的至少三类，避开常用弱密码"
+const (
+	Policy          = "密码至少 8 个字符，不超过 72 字节，包含大小写字母、数字、符号中的至少三类，避开常用弱密码"
+	DefaultUsername = "admin"
+	DefaultPassword = "1234567890"
+)
 
 func Identity(name string) string {
 	name = strings.TrimSpace(name)
@@ -64,10 +68,7 @@ func Identity(name string) string {
 	return name
 }
 
-func Create(pb core.App, name, password string) error {
-	if !Strong(password) {
-		return errors.New(Policy)
-	}
+func createRecord(pb core.App, name, password string) error {
 	c, err := pb.FindCollectionByNameOrId(core.CollectionNameSuperusers)
 	if err != nil {
 		return err
@@ -78,7 +79,14 @@ func Create(pb core.App, name, password string) error {
 	return pb.Save(r)
 }
 
-// 只有首次建库的迁移可以写入待初始化标记。已有实例删除账号不会重新开放入口。
+func Create(pb core.App, name, password string) error {
+	if !Strong(password) {
+		return errors.New(Policy)
+	}
+	return createRecord(pb, name, password)
+}
+
+// 首次建库若未指定环境变量密码，则写入默认管理员账号，登录后由强密码策略强制改密。
 func Initial(pb core.App, name string) error {
 	pass := os.Getenv("CERTIMATE_ADMIN_PASSWORD")
 	if path := os.Getenv("CERTIMATE_ADMIN_PASSWORD_FILE"); path != "" {
@@ -98,11 +106,47 @@ func Initial(pb core.App, name string) error {
 	if pass != "" {
 		return Create(pb, name, pass)
 	}
-	if err := EnsureTable(pb); err != nil {
+	if strings.TrimSpace(name) == "" {
+		name = DefaultUsername
+	}
+	return createRecord(pb, name, DefaultPassword)
+}
+
+func EnsureDefault(pb core.App, key string) error {
+	if !pb.HasTable("_opsnote_setup") {
+		return nil
+	}
+	created := false
+	err := pb.RunInTransaction(func(tx core.App) error {
+		s, err := pending(tx)
+		if err != nil || s == nil {
+			return err
+		}
+		envUsername := strings.TrimSpace(os.Getenv("CERTIMATE_ADMIN_USERNAME"))
+		if envUsername == "" {
+			envUsername = DefaultUsername
+		}
+		if err = Initial(tx, envUsername); err != nil {
+			return err
+		}
+		if _, err = tx.NonconcurrentDB().NewQuery("DELETE FROM _opsnote_setup WHERE id=1").Execute(); err != nil {
+			return err
+		}
+		created = true
+		return nil
+	})
+	if err != nil {
 		return err
 	}
-	_, err := pb.NonconcurrentDB().NewQuery("INSERT INTO _opsnote_setup (id) VALUES (1)").Execute()
-	return err
+	if created {
+		if key != "" {
+			if err = os.Remove(Path(key)); err != nil && !os.IsNotExist(err) {
+				pb.Logger().Warn("旧版初始化凭证文件清理失败")
+			}
+		}
+		pb.Logger().Info("已创建默认管理员账号，请在首次登录后修改密码")
+	}
+	return nil
 }
 func EnsureTable(pb core.App) error {
 	_, err := pb.NonconcurrentDB().NewQuery(`CREATE TABLE IF NOT EXISTS _opsnote_setup (

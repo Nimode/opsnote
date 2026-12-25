@@ -1,4 +1,9 @@
 const invoke = window.__TAURI__?.core?.invoke;
+const appWindow = window.__TAURI__?.window?.getCurrentWindow?.();
+
+document.getElementById("win-min")?.addEventListener("click", () => appWindow?.minimize());
+document.getElementById("win-max")?.addEventListener("click", () => appWindow?.toggleMaximize());
+document.getElementById("win-close")?.addEventListener("click", () => appWindow?.close());
 
 const dotEl = document.getElementById("dot");
 const statusEl = document.getElementById("status-text");

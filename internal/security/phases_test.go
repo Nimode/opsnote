@@ -53,58 +53,73 @@ func TestSetupLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	read := func() string {
-		b, err := os.ReadFile(adminsetup.Path(key))
-		if err != nil {
-			t.Fatal(err)
-		}
-		return strings.TrimSpace(string(b))
+	if _, statErr := os.Stat(adminsetup.Path(key)); !os.IsNotExist(statErr) {
+		t.Fatal("unexpected setup token file created")
 	}
-	verify := func(token, password string, status int) {
-		t.Helper()
-		b, _ := json.Marshal(map[string]string{"username": "first", "password": password, "token": token})
-		req := httptest.NewRequest(http.MethodPost, "/api/security/setup", bytes.NewReader(b))
-		req.Header.Set("Content-Type", "application/json")
-		w := httptest.NewRecorder()
-		mux.ServeHTTP(w, req)
-		if w.Code != status {
-			t.Fatalf("setup status %d", w.Code)
-		}
+	a, err := pb.FindAuthRecordByEmail(core.CollectionNameSuperusers, "admin@opsnote.local")
+	if err != nil || !a.ValidatePassword(adminsetup.DefaultPassword) {
+		t.Fatal("default admin account missing")
 	}
-	first := read()
+	if !MustChangePassword(a) {
+		t.Fatal("default admin should require password change")
+	}
+	statusReq := httptest.NewRequest(http.MethodGet, "/api/security/setup", nil)
+	statusRec := httptest.NewRecorder()
+	mux.ServeHTTP(statusRec, statusReq)
+	if statusRec.Code != http.StatusOK {
+		t.Fatalf("setup status %d", statusRec.Code)
+	}
+	var setupResp struct {
+		Data struct {
+			Pending        bool `json:"pending"`
+			Active         bool `json:"active"`
+			DefaultAccount bool `json:"defaultAccount"`
+		} `json:"data"`
+	}
+	if err = json.Unmarshal(statusRec.Body.Bytes(), &setupResp); err != nil {
+		t.Fatal(err)
+	}
+	if setupResp.Data.Pending || !setupResp.Data.DefaultAccount {
+		t.Fatalf("unexpected setup state: %+v", setupResp.Data)
+	}
 	pass := "Fixture-First-Admin-2026!"
-	for range 5 {
-		if err = adminsetup.Complete(pb, key, "bad", "first", pass); err != adminsetup.ErrInvalid {
-			t.Fatal("accepted invalid token")
-		}
-	}
-	if err = adminsetup.Complete(pb, key, first, "first", pass); err != adminsetup.ErrInvalid {
-		t.Fatal("did not lock")
-	}
-	if err = adminsetup.Issue(pb, key, true); err != nil {
+	a.SetPassword(pass)
+	if err = pb.Save(a); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = pb.NonconcurrentDB().NewQuery("UPDATE _opsnote_setup SET expires=1").Execute(); err != nil {
+	if MustChangePassword(a) {
+		t.Fatal("strong password still flagged as must change")
+	}
+	statusReq2 := httptest.NewRequest(http.MethodGet, "/api/security/setup", nil)
+	statusRec2 := httptest.NewRecorder()
+	mux.ServeHTTP(statusRec2, statusReq2)
+	if err = json.Unmarshal(statusRec2.Body.Bytes(), &setupResp); err != nil {
 		t.Fatal(err)
 	}
-	verify(read(), pass, 400)
-	if err = adminsetup.Issue(pb, key, true); err != nil {
+	if setupResp.Data.DefaultAccount {
+		t.Fatalf("defaultAccount remained true after password update")
+	}
+	if err = adminsetup.EnsureTable(pb); err != nil {
 		t.Fatal(err)
 	}
-	latest := read()
-	verify(first, pass, 400)
-	verify(latest, "1234567890", 400)
-	verify(latest, pass, 200)
-	verify(latest, pass, 400)
-	if err = adminsetup.Issue(pb, key, true); err == nil {
-		t.Fatal("reopened setup")
+	if _, err = pb.NonconcurrentDB().NewQuery("DELETE FROM _superusers WHERE id={:id}").Bind(map[string]any{"id": a.Id}).Execute(); err != nil {
+		t.Fatal(err)
 	}
-	if _, err = os.Stat(adminsetup.Path(key)); !os.IsNotExist(err) {
-		t.Fatal("token not removed")
+	if err = os.WriteFile(adminsetup.Path(key), []byte("stale-token\n"), 0600); err != nil {
+		t.Fatal(err)
 	}
-	a, err := pb.FindAuthRecordByEmail(core.CollectionNameSuperusers, "first@opsnote.local")
-	if err != nil || !a.ValidatePassword(pass) {
-		t.Fatal("account missing")
+	if _, err = pb.NonconcurrentDB().NewQuery("INSERT OR REPLACE INTO _opsnote_setup (id, digest, expires, failures) VALUES (1, 'old', 1, 5)").Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if err = ConfigureAuthentication(pb); err != nil {
+		t.Fatal(err)
+	}
+	if _, statErr := os.Stat(adminsetup.Path(key)); !os.IsNotExist(statErr) {
+		t.Fatal("stale setup token file not removed")
+	}
+	recovered, err := pb.FindAuthRecordByEmail(core.CollectionNameSuperusers, "admin@opsnote.local")
+	if err != nil || !recovered.ValidatePassword(adminsetup.DefaultPassword) {
+		t.Fatal("stuck setup DB was not recovered to default admin")
 	}
 }
 

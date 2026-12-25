@@ -3,25 +3,31 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/svg+xml" href="logo.svg" />
     <title>OpsNote 运维手记</title>
     <style>
       :root {
         color-scheme: light dark;
-        --bg: #f6f8fb;
+        --bg: #f8fafc;
+        --titlebar: rgba(255, 255, 255, 0.85);
         --card: #ffffff;
-        --text: #111827;
+        --text: #141414;
         --muted: #6b7280;
-        --border: #e5e7eb;
-        --primary: #2563eb;
+        --border: rgba(15, 23, 42, 0.08);
+        --hover: rgba(15, 23, 42, 0.06);
+        --primary: #ea580c;
         --danger: #dc2626;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #0f172a;
-          --card: #1e293b;
+          --bg: #13161b;
+          --titlebar: rgba(23, 25, 28, 0.9);
+          --card: #1b1f26;
           --text: #f8fafc;
-          --muted: #94a3b8;
-          --border: #334155;
+          --muted: #9ca3af;
+          --border: rgba(255, 255, 255, 0.09);
+          --hover: rgba(255, 255, 255, 0.08);
+          --primary: #f97316;
         }
       }
       * {
@@ -29,24 +35,104 @@
       }
       body {
         margin: 0;
-        min-height: 100vh;
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+        background:
+          radial-gradient(640px 320px at 50% 0%, rgba(249, 115, 22, 0.12), transparent 70%),
+          var(--bg);
+        color: var(--text);
+        overflow: hidden;
+      }
+      .titlebar {
+        height: 36px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding-left: 12px;
+        background: var(--titlebar);
+        border-bottom: 1px solid var(--border);
+        user-select: none;
+        -webkit-user-select: none;
+      }
+      .titlebar-left {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+        flex: 1;
+        height: 100%;
+      }
+      .titlebar-left img {
+        width: 16px;
+        height: 16px;
+        flex-shrink: 0;
+      }
+      .titlebar-title {
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+      .titlebar-controls {
+        display: flex;
+        align-items: stretch;
+        height: 100%;
+      }
+      .win-btn {
+        width: 44px;
+        height: 100%;
+        border: none;
+        border-radius: 0;
+        padding: 0;
+        background: transparent;
+        color: var(--muted);
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        transition: background-color 0.15s ease, color 0.15s ease;
+      }
+      .win-btn:hover {
+        background: var(--hover);
+        color: var(--text);
+      }
+      .win-btn.close:hover {
+        background: #e81123;
+        color: #ffffff;
+      }
+      .main-wrap {
+        flex: 1;
+        min-height: 0;
+        overflow-y: auto;
         display: grid;
         place-items: center;
         padding: 24px;
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-        background: var(--bg);
-        color: var(--text);
       }
       .card {
-        width: min(640px, 100%);
+        width: min(560px, 100%);
         background: var(--card);
         border: 1px solid var(--border);
-        border-radius: 12px;
-        padding: 24px;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.06);
+        border-radius: 16px;
+        padding: 28px;
+        box-shadow: 0 20px 50px rgba(0, 0, 0, 0.12);
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 14px;
+      }
+      .brand img {
+        width: 36px;
+        height: 36px;
+        flex-shrink: 0;
       }
       h1 {
-        margin: 0 0 8px;
+        margin: 0;
         font-size: 20px;
       }
       p {
@@ -59,7 +145,7 @@
         display: flex;
         align-items: center;
         gap: 10px;
-        margin-bottom: 16px;
+        margin-bottom: 14px;
         font-size: 14px;
       }
       .dot {
@@ -67,9 +153,11 @@
         height: 10px;
         border-radius: 50%;
         background: var(--primary);
+        box-shadow: 0 0 0 4px rgba(249, 115, 22, 0.18);
       }
       .dot.error {
         background: var(--danger);
+        box-shadow: 0 0 0 4px rgba(220, 38, 38, 0.18);
       }
       .actions {
         display: flex;
@@ -77,7 +165,7 @@
         gap: 8px;
         margin-bottom: 16px;
       }
-      button {
+      .btn {
         padding: 8px 14px;
         border-radius: 8px;
         border: 1px solid var(--border);
@@ -86,7 +174,7 @@
         cursor: pointer;
         font-size: 13px;
       }
-      button.primary {
+      .btn.primary {
         background: var(--primary);
         border-color: var(--primary);
         color: #fff;
@@ -98,11 +186,12 @@
       }
       .remote-row {
         display: flex;
+        flex-wrap: wrap;
         gap: 8px;
         margin-top: 8px;
       }
       input {
-        flex: 1;
+        flex: 1 1 200px;
         min-width: 0;
         padding: 8px 10px;
         border-radius: 8px;
@@ -113,8 +202,8 @@
       pre {
         margin: 12px 0 0;
         padding: 12px;
-        border-radius: 8px;
-        background: rgba(15, 23, 42, 0.06);
+        border-radius: 10px;
+        background: rgba(15, 23, 42, 0.08);
         max-height: 220px;
         overflow: auto;
         font-size: 12px;
@@ -128,32 +217,54 @@
     </style>
   </head>
   <body>
-    <main class="card">
-      <h1>OpsNote 运维手记</h1>
-      <div class="status">
-        <span id="dot" class="dot"></span>
-        <span id="status-text">正在启动本地核心服务，请稍候…</span>
+    <header class="titlebar" data-tauri-drag-region>
+      <div class="titlebar-left" data-tauri-drag-region>
+        <img src="logo.svg" alt="OpsNote" data-tauri-drag-region />
+        <span class="titlebar-title" data-tauri-drag-region>OpsNote 运维手记</span>
       </div>
-      <p id="hint">关闭窗口后程序会保留在系统托盘继续执行自动续签与到期提醒。</p>
-
-      <div id="actions" class="actions hidden">
-        <button id="btn-retry" class="primary" type="button">重试启动</button>
-        <button id="btn-open-data" type="button">打开数据目录</button>
-        <button id="btn-open-secret" type="button">打开主密钥目录</button>
-        <button id="btn-open-logs" type="button">打开日志目录</button>
+      <div class="titlebar-controls">
+        <button id="win-min" class="win-btn" type="button" aria-label="最小化">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2 6h8"/></svg>
+        </button>
+        <button id="win-max" class="win-btn" type="button" aria-label="最大化">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="2.2" y="2.2" width="7.6" height="7.6" rx="1"/></svg>
+        </button>
+        <button id="win-close" class="win-btn close" type="button" aria-label="关闭">
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.3"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7"/></svg>
+        </button>
       </div>
-
-      <div id="remote-box" class="remote-box hidden">
-        <p style="margin-bottom: 6px">如果本机已通过系统服务运行（如 8090 端口），或要连接远程服务，可直接切换为托管连接模式：</p>
-        <div class="remote-row">
-          <input id="remote-url" type="url" placeholder="http://127.0.0.1:8090" />
-          <button id="btn-use-remote" type="button">连接该地址</button>
-          <button id="btn-use-local" type="button">切回本地托管</button>
+    </header>
+    <div class="main-wrap">
+      <main class="card">
+        <div class="brand">
+          <img src="logo.svg" alt="OpsNote" />
+          <h1>OpsNote 运维手记</h1>
         </div>
-      </div>
+        <div class="status">
+          <span id="dot" class="dot"></span>
+          <span id="status-text">正在启动本地核心服务，请稍候…</span>
+        </div>
+        <p id="hint">关闭窗口后程序会保留在系统托盘继续执行自动续签与到期提醒。</p>
 
-      <pre id="logs" class="hidden"></pre>
-    </main>
+        <div id="actions" class="actions hidden">
+          <button id="btn-retry" class="btn primary" type="button">重试启动</button>
+          <button id="btn-open-data" class="btn" type="button">打开数据目录</button>
+          <button id="btn-open-secret" class="btn" type="button">打开主密钥目录</button>
+          <button id="btn-open-logs" class="btn" type="button">打开日志目录</button>
+        </div>
+
+        <div id="remote-box" class="remote-box hidden">
+          <p style="margin-bottom: 6px">如果本机已通过系统服务运行（如 8090 端口），或要连接远程服务，可直接切换为托管连接模式：</p>
+          <div class="remote-row">
+            <input id="remote-url" type="url" placeholder="http://127.0.0.1:8090" />
+            <button id="btn-use-remote" class="btn" type="button">连接该地址</button>
+            <button id="btn-use-local" class="btn" type="button">切回本地托管</button>
+          </div>
+        </div>
+
+        <pre id="logs" class="hidden"></pre>
+      </main>
+    </div>
     <script src="app.js"></script>
   </body>
 </html>

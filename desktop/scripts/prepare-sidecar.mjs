@@ -1,5 +1,6 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -88,7 +89,29 @@ if (!opts.skipUi) {
 
 fs.mkdirSync(binariesDir, { recursive: true });
 console.log(`Building Go sidecar for ${triple} -> ${outputPath}`);
-run("go", ["build", "-trimpath", "-ldflags=-s -w", "-o", outputPath, "."], repoRoot, {
-  ...process.env,
-  ...goEnv,
-});
+
+const iconIcoPath = path.join(desktopDir, "src-tauri", "icons", "icon.ico");
+const sysoPath = path.join(repoRoot, `opsnote_icon_windows_${goEnv.GOARCH}.syso`);
+let embeddedIcon = false;
+
+if (goEnv.GOOS === "windows" && fs.existsSync(iconIcoPath)) {
+  console.log(`Embedding Windows icon from ${iconIcoPath}`);
+  run(
+    "go",
+    ["run", "github.com/akavel/rsrc@v0.10.2", "-arch", goEnv.GOARCH, "-ico", iconIcoPath, "-o", sysoPath],
+    os.tmpdir(),
+    { ...process.env, GO111MODULE: "on" },
+  );
+  embeddedIcon = true;
+}
+
+try {
+  run("go", ["build", "-trimpath", "-ldflags=-s -w", "-o", outputPath, "."], repoRoot, {
+    ...process.env,
+    ...goEnv,
+  });
+} finally {
+  if (embeddedIcon) {
+    fs.rmSync(sysoPath, { force: true });
+  }
+}

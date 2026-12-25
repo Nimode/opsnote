@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
-import { IconArrowRight, IconLock, IconUser } from "@tabler/icons-react";
-import { App, Button, Card, Form, Input, Space } from "antd";
+import { IconArrowRight, IconLock, IconMoon, IconSun, IconUser } from "@tabler/icons-react";
+import { Alert, App, Button, Card, Form, Input, Space } from "antd";
 import { createSchemaFieldRule } from "antd-zod";
 import { z } from "zod";
 
@@ -13,20 +13,11 @@ import { type LoginCaptcha, authWithLoginOTP, authWithPassword, getLoginCaptcha,
 import { unwrapErrMsg } from "@/utils/error";
 import { normalizeIdentity } from "@/utils/identity";
 import { withBasePath } from "@/utils/url";
-import InitialSetup from "./InitialSetup";
 
 const Login = () => {
   const navigage = useNavigate();
-  const [setup, setSetup] = useState<{ pending: boolean; active: boolean }>();
+  const [setup, setSetup] = useState<{ pending: boolean; active: boolean; defaultAccount?: boolean }>();
   const [factor, setFactor] = useState(false);
-  const loadSetup = useCallback(() => {
-    void get<{ pending: boolean; active: boolean }>({ url: "/api/security/setup", requestKey: null })
-      .then((r) => setSetup(r.data))
-      .catch(() => setSetup(undefined));
-  }, []);
-  useEffect(() => {
-    loadSetup();
-  }, [loadSetup]);
 
   const { t } = useTranslation();
 
@@ -36,22 +27,18 @@ const Login = () => {
   const [captchaLoading, setCaptchaLoading] = useState(false);
   const captchaRequest = useRef(0);
   const captchaIdentity = useRef("");
-  const { theme: browserTheme } = useBrowserTheme();
+  const { theme: browserTheme, setThemeMode } = useBrowserTheme();
 
   const bgStyle = useMemo<React.CSSProperties>(() => {
-    let svg = "";
-    let mask = "";
     if (browserTheme === "dark") {
-      svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="rgb(202 78 13 / 0.12)"><path d="M0 .5H31.5V32"/></svg>`;
-      mask = "white";
-    } else {
-      svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="rgb(249 115 22 / 0.08)"><path d="M0 .5H31.5V32"/></svg>`;
-      mask = "black";
+      return {
+        background:
+          "radial-gradient(640px 360px at 50% 0%, rgba(249, 115, 22, 0.14), transparent 72%), radial-gradient(480px 320px at 85% 90%, rgba(234, 88, 12, 0.08), transparent 70%)",
+      };
     }
-
     return {
-      backgroundImage: `url('data:image/svg+xml;base64,${btoa(svg)}')`,
-      maskImage: `linear-gradient(to bottom right, transparent, ${mask}, transparent)`,
+      background:
+        "radial-gradient(680px 380px at 50% 0%, rgba(249, 115, 22, 0.10), transparent 72%), radial-gradient(500px 340px at 85% 90%, rgba(234, 88, 12, 0.06), transparent 70%)",
     };
   }, [browserTheme]);
 
@@ -151,6 +138,17 @@ const Login = () => {
     [formInst]
   );
 
+  useEffect(() => {
+    void get<{ pending: boolean; active: boolean; defaultAccount?: boolean }>({ url: "/api/security/setup", requestKey: null })
+      .then((r) => {
+        setSetup(r.data);
+        if (r.data?.defaultAccount && !formInst.getFieldValue("username")) {
+          formInst.setFieldValue("username", "admin");
+        }
+      })
+      .catch(() => setSetup(undefined));
+  }, [formInst]);
+
   const username = Form.useWatch<string>("username", formInst);
   useEffect(() => {
     if (!username?.trim()) return;
@@ -162,123 +160,158 @@ const Login = () => {
     return () => clearTimeout(timer);
   }, [username, loadCaptcha, notification]);
 
+  const fillDefaultCredentials = () => {
+    formInst.setFieldsValue({ username: "admin", password: "1234567890" });
+    if (captchaIdentity.current !== normalizeIdentity("admin")) {
+      void loadCaptcha(normalizeIdentity("admin")).catch((error) => notification.error({ title: "验证码加载失败", description: unwrapErrMsg(error) }));
+    }
+  };
+
   return (
     <>
       <div className="pointer-events-none fixed inset-0" style={bgStyle}></div>
 
-      <div className="relative flex min-h-screen w-full flex-col items-center px-4 py-6 sm:py-10">
-        <Card className="my-auto w-full max-w-120 rounded-md shadow-md">
-          <div className="px-2 py-5 sm:px-4 sm:py-6">
-            <div className="mb-6 flex items-center justify-center">
-              <img src={withBasePath("/logo.svg")} className="w-14 sm:w-16" />
+      <div className="relative flex min-h-full w-full flex-col items-center px-4 py-6 sm:py-10">
+        <Card className="my-auto w-full max-w-116 rounded-2xl border border-stone-200/80 bg-white/95 shadow-xl shadow-stone-950/5 backdrop-blur-md dark:border-white/10 dark:bg-[#1d2128]/95 dark:shadow-black/40">
+          <div className="px-2 py-4 sm:px-4 sm:py-5">
+            <div className="mb-6 flex flex-col items-center text-center">
+              <div className="mb-3 flex size-14 items-center justify-center rounded-2xl bg-orange-500/10 p-2 ring-1 ring-orange-500/20">
+                <img src={withBasePath("/logo.svg")} className="size-10" alt="OpsNote" />
+              </div>
+              <h1 className="m-0 text-xl font-semibold tracking-tight">OpsNote 运维手记</h1>
+              <p className="mt-1 mb-0 text-xs text-stone-500 dark:text-stone-400">SSL 证书自动化与运维资产管理</p>
             </div>
 
-            {setup?.pending ? (
-              <InitialSetup active={setup.active} reload={loadSetup} />
-            ) : (
-              <Form {...formProps} form={formInst} disabled={formPending} layout="vertical" validateTrigger="onBlur">
-                <Form.Item name="username" label={t("login.form.username.label")} rules={[formRule]}>
-                  <Space.Compact block>
-                    <Space.Addon>
-                      <IconUser size="1.25em" />
-                    </Space.Addon>
-                    <Input
-                      autoComplete="username"
-                      autoFocus
-                      placeholder={t("login.form.username.placeholder")}
-                      size="large"
-                      onChange={() => {
-                        setMfa(undefined);
-                        setFactor(false);
-                        formInst.setFieldValue("factorCode", "");
-                        setCaptcha(undefined);
-                        setCaptchaLoading(false);
-                        captchaRequest.current++;
-                        captchaIdentity.current = "";
-                        formInst.setFieldValue("captchaCode", "");
-                      }}
-                    />
-                  </Space.Compact>
-                </Form.Item>
-
-                <Form.Item name="password" label={t("login.form.password.label")} rules={[formRule]}>
-                  <Space.Compact block>
-                    <Space.Addon>
-                      <IconLock size="1.25em" />
-                    </Space.Addon>
-                    <Input.Password autoComplete="current-password" placeholder={t("login.form.password.placeholder")} size="large" />
-                  </Space.Compact>
-                </Form.Item>
-
-                {!mfa && (
-                  <Form.Item label="图形验证码">
-                    <div className="flex flex-wrap items-start gap-2">
-                      <Form.Item
-                        name="captchaCode"
-                        noStyle
-                        rules={[
-                          { required: true, message: "请输入图形验证码" },
-                          { len: 6, message: "请输入 6 位图形验证码" },
-                        ]}
-                      >
-                        <Input
-                          className="min-w-28 flex-1 sm:w-36 sm:flex-none"
-                          maxLength={6}
-                          inputMode="numeric"
-                          autoComplete="off"
-                          aria-label="图形验证码"
-                          size="large"
-                        />
-                      </Form.Item>
-                      <Button
-                        type="text"
-                        className="h-16! p-0!"
-                        htmlType="button"
-                        aria-label="刷新图形验证码"
-                        loading={captchaLoading}
-                        disabled={formPending || captchaLoading || !username?.trim()}
-                        onClick={() =>
-                          void loadCaptcha(normalizeIdentity(formInst.getFieldValue("username") || "")).catch((error) =>
-                            notification.error({ title: "验证码加载失败", description: unwrapErrMsg(error) })
-                          )
-                        }
-                      >
-                        {captcha?.image ? (
-                          <img src={captcha.image} width={208} height={64} alt="登录图形验证码" />
-                        ) : username?.trim() ? (
-                          "点击加载验证码"
-                        ) : (
-                          "请先填写账号"
-                        )}
-                      </Button>
-                    </div>
-                  </Form.Item>
-                )}
-                {!mfa &&
-                  (factor ? (
-                    <Form.Item name="factorCode" label="动态验证码或一次性恢复码" rules={[{ required: true }]}>
-                      <Input autoComplete="one-time-code" maxLength={64} placeholder="输入验证器的 6 位动态码或恢复码" />
-                    </Form.Item>
-                  ) : (
-                    <Button type="link" className="px-0!" onClick={() => setFactor(true)}>
-                      使用手机验证器或恢复码
+            {setup?.defaultAccount && (
+              <Alert
+                className="mb-5!"
+                type="info"
+                showIcon
+                title="首次登录可使用默认账号"
+                description={
+                  <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span>
+                      账号：<code className="font-semibold">admin</code>，默认密码：<code className="font-semibold">1234567890</code>（登录后需修改密码）
+                    </span>
+                    <Button size="small" type="link" className="px-0!" onClick={fillDefaultCredentials}>
+                      一键填入
                     </Button>
-                  ))}
-                <Form.Item className="mt-8 mb-0">
-                  {mfa && (
-                    <Form.Item name="otp" label="邮件验证码" rules={[{ required: true, message: "请输入邮件验证码" }]}>
-                      <Input inputMode="numeric" autoComplete="one-time-code" />
-                    </Form.Item>
-                  )}
-                  <Button block type="primary" htmlType="submit" icon={<IconArrowRight size="1.25em" />} iconPlacement="end" loading={formPending} size="large">
-                    {t("login.form.submit.button")}
-                  </Button>
-                </Form.Item>
-              </Form>
+                  </div>
+                }
+              />
             )}
 
-            <div className="mt-6 flex justify-center">
+            <Form {...formProps} form={formInst} disabled={formPending} layout="vertical" validateTrigger="onBlur">
+              <Form.Item name="username" label={t("login.form.username.label")} rules={[formRule]}>
+                <Space.Compact block>
+                  <Space.Addon>
+                    <IconUser size="1.25em" />
+                  </Space.Addon>
+                  <Input
+                    autoComplete="username"
+                    autoFocus
+                    placeholder={t("login.form.username.placeholder")}
+                    size="large"
+                    onChange={() => {
+                      setMfa(undefined);
+                      setFactor(false);
+                      formInst.setFieldValue("factorCode", "");
+                      setCaptcha(undefined);
+                      setCaptchaLoading(false);
+                      captchaRequest.current++;
+                      captchaIdentity.current = "";
+                      formInst.setFieldValue("captchaCode", "");
+                    }}
+                  />
+                </Space.Compact>
+              </Form.Item>
+
+              <Form.Item name="password" label={t("login.form.password.label")} rules={[formRule]}>
+                <Space.Compact block>
+                  <Space.Addon>
+                    <IconLock size="1.25em" />
+                  </Space.Addon>
+                  <Input.Password autoComplete="current-password" placeholder={t("login.form.password.placeholder")} size="large" />
+                </Space.Compact>
+              </Form.Item>
+
+              {!mfa && (
+                <Form.Item label="图形验证码">
+                  <div className="flex flex-wrap items-start gap-2">
+                    <Form.Item
+                      name="captchaCode"
+                      noStyle
+                      rules={[
+                        { required: true, message: "请输入图形验证码" },
+                        { len: 6, message: "请输入 6 位图形验证码" },
+                      ]}
+                    >
+                      <Input
+                        className="min-w-28 flex-1 sm:w-36 sm:flex-none"
+                        maxLength={6}
+                        inputMode="numeric"
+                        autoComplete="off"
+                        aria-label="图形验证码"
+                        size="large"
+                      />
+                    </Form.Item>
+                    <Button
+                      type="text"
+                      className="h-16! p-0!"
+                      htmlType="button"
+                      aria-label="刷新图形验证码"
+                      loading={captchaLoading}
+                      disabled={formPending || captchaLoading || !username?.trim()}
+                      onClick={() =>
+                        void loadCaptcha(normalizeIdentity(formInst.getFieldValue("username") || "")).catch((error) =>
+                          notification.error({ title: "验证码加载失败", description: unwrapErrMsg(error) })
+                        )
+                      }
+                    >
+                      {captcha?.image ? (
+                        <img src={captcha.image} width={208} height={64} alt="登录图形验证码" />
+                      ) : username?.trim() ? (
+                        "点击加载验证码"
+                      ) : (
+                        "请先填写账号"
+                      )}
+                    </Button>
+                  </div>
+                </Form.Item>
+              )}
+              {!mfa &&
+                (factor ? (
+                  <Form.Item name="factorCode" label="动态验证码或一次性恢复码" rules={[{ required: true }]}>
+                    <Input autoComplete="one-time-code" maxLength={64} placeholder="输入验证器的 6 位动态码或恢复码" />
+                  </Form.Item>
+                ) : (
+                  <Button type="link" className="px-0!" onClick={() => setFactor(true)}>
+                    使用手机验证器或恢复码
+                  </Button>
+                ))}
+              <Form.Item className="mt-6 mb-0">
+                {mfa && (
+                  <Form.Item name="otp" label="邮件验证码" rules={[{ required: true, message: "请输入邮件验证码" }]}>
+                    <Input inputMode="numeric" autoComplete="one-time-code" />
+                  </Form.Item>
+                )}
+                <Button block type="primary" htmlType="submit" icon={<IconArrowRight size="1.25em" />} iconPlacement="end" loading={formPending} size="large">
+                  {t("login.form.submit.button")}
+                </Button>
+              </Form.Item>
+            </Form>
+
+            <div className="mt-6 flex items-center justify-center gap-3">
               <AppLocale.LinkButton />
+              <Button
+                type="text"
+                size="small"
+                aria-label="切换深浅色主题"
+                icon={browserTheme === "dark" ? <IconSun size="1.1em" /> : <IconMoon size="1.1em" />}
+                onClick={(e) => setThemeMode(browserTheme === "dark" ? "light" : "dark", e.nativeEvent)}
+              >
+                {browserTheme === "dark" ? "浅色" : "深色"}
+              </Button>
             </div>
           </div>
         </Card>

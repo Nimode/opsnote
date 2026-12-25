@@ -31,7 +31,7 @@ go run . serve --http=127.0.0.1:8090
 
 1. 在 GitHub 仓库打开 **Actions → Desktop Build & Release**。
 2. 点击 **Run workflow** 手动触发（或推送 `desktop-v*` 标签）。
-3. 构建完成后在 Workflow Run 页面底部的 **Artifacts** 下载 Windows（`.exe` / `.msi`）或 Linux（`.deb` / `.AppImage`）安装包。
+3. 构建完成后在 Workflow Run 页面底部的 **Artifacts** 下载 Windows（`.exe` / `.msi`）安装包。
 
 ## 开发检查
 

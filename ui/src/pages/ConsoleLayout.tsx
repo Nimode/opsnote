@@ -22,6 +22,7 @@ import { Alert, Button, Drawer, Layout, Menu, type MenuProps, theme } from "antd
 import { getSecurityStatus } from "@/api/security";
 
 import AppLocale from "@/components/AppLocale";
+import DesktopTitlebar from "@/components/DesktopTitlebar";
 import Show from "@/components/Show";
 import { APP_REPO_URL } from "@/domain/app";
 import { useTriggerElement } from "@/hooks";
@@ -65,13 +66,15 @@ const ConsoleLayout = () => {
 
   return (
     <Layout className="h-dvh bg-background text-foreground">
+      <DesktopTitlebar />
+
       <Show when={!isBrowserHappy()}>
         <Alert banner closable showIcon title={t("common.text.happy_browser")} type="warning" />
       </Show>
 
       <Layout className="min-h-0 flex-1" hasSider>
         <Layout.Sider
-          className="group/sider z-20 h-full border-r bg-background max-md:static max-md:hidden"
+          className="group/sider z-20 h-full border-r bg-stone-50/75 max-md:static max-md:hidden dark:bg-[#13161b]/80"
           style={{ borderColor: themeToken.colorBorderSecondary }}
           theme="light"
           width={siderCollapsed ? 81 : 256}
@@ -82,7 +85,7 @@ const ConsoleLayout = () => {
             </div>
             <div className="w-full px-2 pb-2">
               <div
-                className="mb-1 flex cursor-pointer items-center gap-2 overflow-hidden rounded-md px-4 py-2 hover:bg-gray-100 dark:hover:bg-gray-800"
+                className="mb-1 flex cursor-pointer items-center gap-2 overflow-hidden rounded-xl border border-stone-200/70 bg-white/80 px-3 py-2 transition-colors hover:border-orange-400/60 hover:bg-white dark:border-white/8 dark:bg-white/3 dark:hover:bg-white/6"
                 title={displayIdentity(auth.record?.email)}
                 onClick={() => navigate("/settings/account")}
               >
@@ -136,24 +139,12 @@ const ConsoleLayout = () => {
 
         <Layout className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <Layout.Header
-            className="relative border-b shadow-sm md:hidden"
+            className="relative border-b bg-white/85 backdrop-blur-md md:hidden dark:bg-[#17191c]/90"
             style={{
               padding: 0,
               borderBottomColor: themeToken.colorBorderSecondary,
             }}
           >
-            <div className="absolute inset-0 z-0">
-              <div
-                className="size-full"
-                style={{
-                  backgroundImage:
-                    "linear-gradient(rgba(255, 255, 255, 0.063) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.063) 1px, transparent 1px)",
-                  backgroundSize: "20px 20px",
-                }}
-              >
-                <div className="size-full backdrop-blur-[1px]"></div>
-              </div>
-            </div>
             <div className="relative z-1 flex size-full items-center justify-between gap-2 overflow-hidden px-3 sm:px-4">
               <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                 <SiderMenuDrawer trigger={<Button icon={<IconMenu2 size="1.25em" stroke="1.25" />} />} />

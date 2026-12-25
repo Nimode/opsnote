@@ -31,7 +31,7 @@ On first launch with an empty database, locate the one-time `*.setup-token` file
 
 1. Go to **Actions → Desktop Build & Release** in your GitHub repository.
 2. Click **Run workflow** (or push a `desktop-v*` tag).
-3. Download the Windows (`.exe` / `.msi`) or Linux (`.deb` / `.AppImage`) artifacts from the workflow run.
+3. Download the Windows (`.exe` / `.msi`) artifacts from the workflow run.
 
 ## Development & Checks
 

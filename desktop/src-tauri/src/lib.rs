@@ -43,6 +43,7 @@ pub fn run() {
 
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("OpsNote 运维手记")
+                .decorations(false)
                 .inner_size(1280.0, 840.0)
                 .min_inner_size(420.0, 540.0)
                 .on_navigation(move |url| {

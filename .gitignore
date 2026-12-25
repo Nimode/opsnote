@@ -23,5 +23,6 @@ vendor
 opsnote-secrets/
 *.opsk
 *.setup-token
+*.syso
 master.key
 /pb_data

@@ -39,7 +39,7 @@ func TestInitialAdminCredentials(t *testing.T) {
 		email    string
 		wantPass string
 	}{
-		{"default", "", "", "", ""},
+		{"default", "", "", "admin@opsnote.local", "1234567890"},
 		{"username override", " operator ", "Fixture-Password-Safe-42", "operator@opsnote.local", "Fixture-Password-Safe-42"},
 		{"email override", " owner@example.com ", "Fixture-Password-Safe-42", "owner@example.com", "Fixture-Password-Safe-42"},
 	}
@@ -63,12 +63,6 @@ func TestInitialAdminCredentials(t *testing.T) {
 			records, err := app.FindAllRecords(core.CollectionNameSuperusers)
 			if err != nil {
 				t.Fatal(err)
-			}
-			if tc.password == "" {
-				if len(records) != 0 {
-					t.Fatal("unexpected initial administrator")
-				}
-				return
 			}
 			if len(records) != 1 {
 				t.Fatalf("admin count = %d, want 1", len(records))

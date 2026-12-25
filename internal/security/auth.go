@@ -45,7 +45,7 @@ func BindAuth(pb core.App) {
 	bindNetwork(pb)
 	(&loginProtection{}).bind(pb)
 	pb.OnRecordValidate(core.CollectionNameSuperusers).BindFunc(func(e *core.RecordEvent) error {
-		if e.App.Store().Has("@opsnoteSecurityReady") {
+		if e.App.Store().Has("@opsnoteSecurityReady") && !e.App.Store().Has("@opsnoteAllowDefaultAdminInit") {
 			if p, ok := e.Record.GetRaw("password").(*core.PasswordFieldValue); ok && p.Plain != "" && !StrongPassword(p.Plain) {
 				return fmt.Errorf("密码至少 8 位且包含至少三类字符")
 			}
@@ -163,7 +163,10 @@ func bindSecurityRoutes(group *router.RouterGroup[*core.RequestEvent]) {
 	})
 }
 func ConfigureAuthentication(pb core.App) error {
-	if err := adminsetup.Issue(pb, KeyPath(pb), false); err != nil {
+	pb.Store().Set("@opsnoteAllowDefaultAdminInit", true)
+	err := adminsetup.EnsureDefault(pb, KeyPath(pb))
+	pb.Store().Remove("@opsnoteAllowDefaultAdminInit")
+	if err != nil {
 		return err
 	}
 	s := pb.Settings()
