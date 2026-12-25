@@ -39,6 +39,7 @@ const WorkflowRunDetailDrawer = ({ afterClose, data, loading, trigger, ...props 
         loading={loading}
         placement="right"
         size="large"
+        styles={{ wrapper: { maxWidth: "100vw" } }}
         title={
           <Flex align="center" justify="space-between" gap="small">
             <div className="flex-1 truncate">{data ? `Workflow Run #${data.id}` : "Workflow Run"}</div>

@@ -33,7 +33,7 @@ const Settings = () => {
   };
 
   return (
-    <div className="px-6 py-4">
+    <div className="p-4 sm:px-6">
       <div className="container">
         <h1>{t("settings.page.heading")}</h1>
       </div>
@@ -57,7 +57,7 @@ const Settings = () => {
           />
         </div>
 
-        <div className="flex h-full justify-stretch gap-x-4 overflow-hidden">
+        <div className="flex h-full min-w-0 justify-stretch gap-x-4 overflow-hidden">
           <div className="w-[256px] select-none max-lg:hidden">
             <Menu
               style={{ background: "transparent", borderInlineEnd: "none" }}
@@ -76,8 +76,8 @@ const Settings = () => {
             />
           </div>
 
-          <div className="w-full flex-1">
-            <div className="px-4 max-lg:px-0 max-lg:py-6">
+          <div className="w-full min-w-0 flex-1">
+            <div className="px-4 max-lg:px-0 max-lg:py-4">
               <Outlet />
             </div>
           </div>

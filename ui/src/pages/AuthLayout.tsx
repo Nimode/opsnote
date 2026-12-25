@@ -15,12 +15,12 @@ const AuthLayout = () => {
   }
 
   return (
-    <Layout className="h-screen">
+    <Layout className="min-h-screen overflow-y-auto">
       <Show when={!isBrowserHappy()}>
         <Alert banner closable showIcon title={t("common.text.happy_browser")} type="warning" />
       </Show>
 
-      <div className="relative">
+      <div className="relative flex min-h-screen flex-col">
         <Outlet />
       </div>
     </Layout>

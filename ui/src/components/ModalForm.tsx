@@ -116,6 +116,7 @@ const ModalForm = <T extends NonNullable<unknown> = Record<string, unknown>>({
         okText={okText}
         okType="primary"
         open={open}
+        style={{ maxWidth: "calc(100vw - 32px)", ...mergedModalProps.style }}
         title={title}
         width={width}
         onOk={handleOkClick}

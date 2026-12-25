@@ -109,9 +109,9 @@ const WorkflowDetail = () => {
 
   return (
     <div className="flex size-full flex-col">
-      <div className="px-6 py-4" ref={divHeaderRef}>
+      <div className="p-4 sm:px-6" ref={divHeaderRef}>
         <div className="relative z-11 container flex justify-between gap-4 not-md:flex-wrap">
-          <div className="flex-1 not-md:w-full not-md:flex-none">
+          <div className="min-w-0 flex-1 not-md:w-full not-md:flex-none">
             <Show
               when={isReady}
               fallback={
@@ -124,7 +124,7 @@ const WorkflowDetail = () => {
               <WorkflowDetailBaseDescription key={workflow.id} />
             </Show>
 
-            <div className="absolute -bottom-12 left-1/2 z-1 -translate-x-1/2">
+            <div className="mt-3 flex max-w-full justify-center overflow-x-auto md:absolute md:-bottom-12 md:left-1/2 md:z-1 md:mt-0 md:-translate-x-1/2">
               <Segmented
                 className="shadow-sm"
                 options={tabs.map(([key, label, icon]) => ({
@@ -142,9 +142,9 @@ const WorkflowDetail = () => {
               />
             </div>
           </div>
-          <div className="not-md:mb-2 not-md:w-full">
+          <div className="not-md:w-full">
             <Show when={isReady}>
-              <div className="flex items-center gap-2 not-md:justify-end">
+              <div className="flex flex-wrap items-center gap-2 not-md:justify-end">
                 <Button onClick={handleActiveClick}>{workflow.enabled ? t("workflow.action.disable.button") : t("workflow.action.enable.button")}</Button>
                 <Button disabled={runButtonDisabled} icon={<IconPlayerPlay size="1.25em" />} loading={runButtonLoading} type="primary" onClick={handleRunClick}>
                   {t("workflow.action.execute.button")}
@@ -156,7 +156,7 @@ const WorkflowDetail = () => {
       </div>
 
       <div
-        className="flex-1 p-4"
+        className="min-w-0 flex-1 p-3 sm:p-4"
         style={{
           minHeight: `calc(max(360px, 100% - ${divHeaderSize?.height ?? 0}px))`,
         }}

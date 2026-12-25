@@ -165,11 +165,11 @@ const WorkflowDetailDesign = () => {
           onDocumentChange={handleDesignerDocumentChange}
           onNodeClick={(_, node) => designerNodeDrawer.open(node)}
         >
-          <div className="absolute top-8 z-10 w-full px-4">
+          <div className="absolute top-3 z-10 w-full px-2 sm:top-6 sm:px-4">
             <div className="container">
-              <div className="flex items-center justify-end gap-4">
-                <div className="flex flex-1 items-center justify-end gap-4 overflow-hidden">
-                  <div className="flex-1 overflow-hidden">
+              <div className="flex items-center justify-end gap-2 sm:gap-4">
+                <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2 sm:flex-nowrap sm:gap-4">
+                  <div className="min-w-0 flex-1 overflow-hidden">
                     <Show when={workflow.hasDraft!}>
                       <Alert showIcon title={<div className="truncate">{t("workflow.detail.design.unpublished_draft.alert")}</div>} type="warning" />
                     </Show>
@@ -227,9 +227,9 @@ const WorkflowDetailDesign = () => {
             </div>
           </div>
 
-          <div className="absolute bottom-8 z-10 w-full px-4">
+          <div className="absolute bottom-3 z-10 w-full px-2 sm:bottom-6 sm:px-4">
             <div className="container">
-              <div className="flex justify-end">
+              <div className="flex justify-end overflow-x-auto">
                 <WorkflowToolbar
                   style={{
                     backgroundColor: themeToken.colorBgContainer,
@@ -251,7 +251,15 @@ const WorkflowDetailDesign = () => {
 
         <WorkflowGraphImportModal {...graphImportModalProps} />
         <WorkflowGraphExportModal {...graphExportModalProps} />
-        <Modal destroyOnHidden footer={null} open={coverOpen} title={coverTitle} width={780} onCancel={() => setCoverOpen(false)}>
+        <Modal
+          destroyOnHidden
+          footer={null}
+          open={coverOpen}
+          style={{ maxWidth: "calc(100vw - 32px)" }}
+          title={coverTitle}
+          width={780}
+          onCancel={() => setCoverOpen(false)}
+        >
           <WorkflowGraphCover graph={coverGraph} label={workflow.name || coverTitle} />
         </Modal>
       </Card>

@@ -164,13 +164,13 @@ const Login = () => {
 
   return (
     <>
-      <div className="pointer-events-none fixed min-h-screen w-full" style={bgStyle}></div>
+      <div className="pointer-events-none fixed inset-0" style={bgStyle}></div>
 
-      <div className="flex min-h-screen w-full flex-col items-center justify-center">
-        <Card className="w-120 max-w-full rounded-md shadow-md max-sm:size-full max-sm:rounded-none">
-          <div className="px-4 py-8">
-            <div className="mb-12 flex items-center justify-center">
-              <img src={withBasePath("/logo.svg")} className="w-16" />
+      <div className="relative flex min-h-screen w-full flex-col items-center px-4 py-6 sm:py-10">
+        <Card className="my-auto w-full max-w-120 rounded-md shadow-md">
+          <div className="px-2 py-5 sm:px-4 sm:py-6">
+            <div className="mb-6 flex items-center justify-center">
+              <img src={withBasePath("/logo.svg")} className="w-14 sm:w-16" />
             </div>
 
             {setup?.pending ? (
@@ -221,7 +221,14 @@ const Login = () => {
                           { len: 6, message: "请输入 6 位图形验证码" },
                         ]}
                       >
-                        <Input className="w-36!" maxLength={6} inputMode="numeric" autoComplete="off" aria-label="图形验证码" size="large" />
+                        <Input
+                          className="min-w-28 flex-1 sm:w-36 sm:flex-none"
+                          maxLength={6}
+                          inputMode="numeric"
+                          autoComplete="off"
+                          aria-label="图形验证码"
+                          size="large"
+                        />
                       </Form.Item>
                       <Button
                         type="text"
@@ -270,7 +277,7 @@ const Login = () => {
               </Form>
             )}
 
-            <div className="mt-12 flex justify-center">
+            <div className="mt-6 flex justify-center">
               <AppLocale.LinkButton />
             </div>
           </div>

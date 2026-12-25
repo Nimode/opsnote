@@ -180,9 +180,9 @@ const AccessEditDrawer = ({ afterSubmit, mode, data, loading, trigger, usage, ..
         destroyOnHidden
         footer={
           fieldProvider ? (
-            <Flex className="px-2" justify="space-between">
+            <Flex className="px-2" gap="small" justify="space-between" wrap>
               {usage === "notification" ? (
-                <Button className="max-sm:invisible" disabled={mode !== "modify" || formChanged} loading={isTesting} onClick={handleTestPushClick}>
+                <Button className="max-sm:hidden" disabled={mode !== "modify" || formChanged} loading={isTesting} onClick={handleTestPushClick}>
                   {t("access.action.test_notify.button")}
                 </Button>
               ) : (
@@ -200,7 +200,7 @@ const AccessEditDrawer = ({ afterSubmit, mode, data, loading, trigger, usage, ..
                   </Button>
                 </Tooltip>
               )}
-              <Flex justify="end" gap="small">
+              <Flex className="ml-auto" justify="end" gap="small">
                 <Button disabled={isTesting} onClick={handleCancelClick}>
                   {t("common.button.cancel")}
                 </Button>
@@ -236,6 +236,7 @@ const AccessEditDrawer = ({ afterSubmit, mode, data, loading, trigger, usage, ..
         maskClosable={!formPending}
         open={open}
         size="large"
+        styles={{ wrapper: { maxWidth: "100vw" } }}
         title={
           <Flex align="center" justify="space-between" gap="small">
             <div className="flex-1 truncate">

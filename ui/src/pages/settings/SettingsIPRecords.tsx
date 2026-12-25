@@ -50,8 +50,9 @@ export default function SettingsIPRecords() {
           { key: "access", label: "访问记录" },
         ]}
       />
-      <Space className="mb-4" wrap>
+      <Space className="mb-4 flex w-full flex-wrap" wrap>
         <Input.Search
+          className="w-full sm:w-[250px]"
           allowClear
           placeholder="按完整 IP 查询"
           aria-label="按完整 IP 查询"
@@ -59,12 +60,11 @@ export default function SettingsIPRecords() {
             setIP(value.trim());
             setPage(1);
           }}
-          style={{ width: 250, maxWidth: "100%" }}
         />
         <Select
+          className="w-full sm:w-[160px]"
           aria-label="筛选记录结果"
           value={result}
-          style={{ width: 160 }}
           onChange={(value) => {
             setResult(value);
             setPage(1);
@@ -90,8 +90,8 @@ export default function SettingsIPRecords() {
       )}
       <Table<IPRecord>
         size="small"
-        tableLayout="fixed"
         rowKey="id"
+        scroll={{ x: "max-content" }}
         loading={records.loading}
         dataSource={records.data?.items ?? []}
         locale={{ emptyText: "暂无符合条件的 IP 记录" }}

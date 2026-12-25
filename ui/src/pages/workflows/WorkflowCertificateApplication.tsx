@@ -59,7 +59,7 @@ export default function WorkflowCertificateApplication() {
   };
 
   return (
-    <div className="px-6 py-4">
+    <div className="p-4 sm:px-6">
       <div className="container max-w-4xl!">
         <Button
           className="mb-2"

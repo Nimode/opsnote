@@ -13,10 +13,9 @@ body {
   padding: 0;
   color: var(--color-foreground);
   background: var(--color-background);
-  min-width: 360px;
-  min-height: 540px;
+  min-width: 320px;
   min-height: 100vh;
-  min-height: calc(min(540px, 100vh));
+  min-height: 100dvh;
 }
 
 ::view-transition {

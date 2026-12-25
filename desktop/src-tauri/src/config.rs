@@ -16,6 +16,8 @@ impl Default for RunMode {
     }
 }
 
+pub const DEFAULT_LOCAL_PORT: u16 = 28090;
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DesktopConfig {
@@ -23,8 +25,14 @@ pub struct DesktopConfig {
     pub mode: RunMode,
     #[serde(default)]
     pub remote_url: String,
+    #[serde(default = "default_local_port")]
+    pub local_port: u16,
     #[serde(default = "default_true")]
     pub minimize_to_tray: bool,
+}
+
+fn default_local_port() -> u16 {
+    DEFAULT_LOCAL_PORT
 }
 
 fn default_true() -> bool {
@@ -36,6 +44,7 @@ impl Default for DesktopConfig {
         Self {
             mode: RunMode::LocalSidecar,
             remote_url: String::from("http://127.0.0.1:8090"),
+            local_port: DEFAULT_LOCAL_PORT,
             minimize_to_tray: true,
         }
     }
@@ -82,8 +91,21 @@ impl DesktopPaths {
 
 pub fn load_config(paths: &DesktopPaths) -> DesktopConfig {
     match fs::read_to_string(&paths.config_file) {
-        Ok(raw) => serde_json::from_str(&raw).unwrap_or_default(),
-        Err(_) => DesktopConfig::default(),
+        Ok(raw) => {
+            let mut cfg: DesktopConfig = serde_json::from_str(&raw).unwrap_or_default();
+            if cfg.local_port == 0 {
+                cfg.local_port = DEFAULT_LOCAL_PORT;
+            }
+            if !raw.contains("localPort") {
+                let _ = save_config(paths, &cfg);
+            }
+            cfg
+        }
+        Err(_) => {
+            let cfg = DesktopConfig::default();
+            let _ = save_config(paths, &cfg);
+            cfg
+        }
     }
 }
 

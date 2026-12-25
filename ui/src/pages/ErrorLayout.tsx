@@ -3,8 +3,8 @@ import { Layout } from "antd";
 
 const ErrorLayout = ({ children }: { children?: React.ReactNode }) => {
   return (
-    <Layout className="h-screen">
-      <div className="relative">{children || <Outlet />}</div>
+    <Layout className="min-h-dvh overflow-y-auto px-4">
+      <div className="relative my-auto">{children || <Outlet />}</div>
     </Layout>
   );
 };

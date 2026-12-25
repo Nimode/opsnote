@@ -64,12 +64,12 @@ const ConsoleLayout = () => {
   if (security.data?.mustChangePassword && location.pathname !== "/security/password") return <Navigate to="/security/password" replace />;
 
   return (
-    <Layout className="h-screen bg-background text-foreground">
+    <Layout className="h-dvh bg-background text-foreground">
       <Show when={!isBrowserHappy()}>
         <Alert banner closable showIcon title={t("common.text.happy_browser")} type="warning" />
       </Show>
 
-      <Layout className="h-screen" hasSider>
+      <Layout className="min-h-0 flex-1" hasSider>
         <Layout.Sider
           className="group/sider z-20 h-full border-r bg-background max-md:static max-md:hidden"
           style={{ borderColor: themeToken.colorBorderSecondary }}
@@ -117,7 +117,7 @@ const ConsoleLayout = () => {
               />
             </div>
           </div>
-          <div className="absolute top-1/2 right-0 translate-x-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover/sider:opacity-100">
+          <div className="absolute top-1/2 right-0 translate-x-1/2 -translate-y-1/2 opacity-0 transition-opacity group-hover/sider:opacity-100 max-lg:opacity-100">
             <Button
               className="bg-background shadow-sm"
               icon={
@@ -134,7 +134,7 @@ const ConsoleLayout = () => {
           </div>
         </Layout.Sider>
 
-        <Layout className="flex flex-col overflow-hidden">
+        <Layout className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <Layout.Header
             className="relative border-b shadow-sm md:hidden"
             style={{
@@ -154,11 +154,13 @@ const ConsoleLayout = () => {
                 <div className="size-full backdrop-blur-[1px]"></div>
               </div>
             </div>
-            <div className="flex size-full items-center justify-between overflow-hidden px-4">
-              <div className="flex items-center gap-4">
+            <div className="relative z-1 flex size-full items-center justify-between gap-2 overflow-hidden px-3 sm:px-4">
+              <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                 <SiderMenuDrawer trigger={<Button icon={<IconMenu2 size="1.25em" stroke="1.25" />} />} />
+                <img src={withBasePath("/logo.svg")} className="size-7 shrink-0" />
+                <span className="truncate text-base font-semibold">运维手记</span>
               </div>
-              <div className="flex size-full grow items-center justify-end gap-4 overflow-hidden">
+              <div className="flex shrink-0 items-center justify-end gap-2 sm:gap-3">
                 <AppLocale.Dropdown>
                   <Button icon={<AppLocale.Icon size="1.25em" stroke="1.25" />} />
                 </AppLocale.Dropdown>
@@ -168,7 +170,7 @@ const ConsoleLayout = () => {
             </div>
           </Layout.Header>
 
-          <Layout.Content className="relative flex-1 overflow-x-hidden overflow-y-auto">
+          <Layout.Content className="relative min-w-0 flex-1 overflow-x-hidden overflow-y-auto">
             <Outlet />
           </Layout.Content>
         </Layout>
@@ -273,7 +275,9 @@ const SiderMenuDrawer = memo(({ trigger }: { trigger: React.ReactNode }) => {
         destroyOnHidden
         open={siderOpen}
         placement="left"
+        size={260}
         styles={{
+          wrapper: { maxWidth: "85vw" },
           section: { paddingTop: themeToken.paddingSM, paddingBottom: themeToken.paddingSM },
           body: { padding: 0 },
         }}

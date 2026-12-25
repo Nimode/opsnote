@@ -44,7 +44,7 @@ pub fn run() {
             let window = WebviewWindowBuilder::new(app, "main", WebviewUrl::App("index.html".into()))
                 .title("OpsNote 运维手记")
                 .inner_size(1280.0, 840.0)
-                .min_inner_size(960.0, 640.0)
+                .min_inner_size(420.0, 540.0)
                 .on_navigation(move |url| {
                     let allowed = mgr_nav.allowed_origin();
                     if is_allowed_navigation(url, allowed.as_deref()) {

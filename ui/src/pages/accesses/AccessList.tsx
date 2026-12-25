@@ -355,7 +355,7 @@ const AccessList = () => {
   };
 
   return (
-    <div className="px-6 py-4">
+    <div className="p-4 sm:px-6">
       <div className="container">
         <h1>{t("access.page.heading")}</h1>
       </div>

@@ -1,4 +1,4 @@
-use crate::config::{load_config, save_config, DesktopConfig, DesktopPaths, RunMode};
+use crate::config::{load_config, save_config, DesktopConfig, DesktopPaths, RunMode, DEFAULT_LOCAL_PORT};
 use crate::process_guard::ProcessGuard;
 use serde::Serialize;
 use std::collections::VecDeque;
@@ -35,7 +35,7 @@ struct RunningSidecar {
     child: Child,
     stdin: Option<ChildStdin>,
     _guard: Option<ProcessGuard>,
-    port: u16,
+    _port: u16,
 }
 
 struct InnerState {
@@ -109,6 +109,7 @@ impl SidecarManager {
 
         let (config, paths) = {
             let mut guard = self.inner.lock().unwrap();
+            guard.config = load_config(&guard.paths);
             guard.state = String::from("starting");
             guard.target_url = None;
             guard.recent_logs.clear();
@@ -153,16 +154,38 @@ impl SidecarManager {
             }
         };
 
-        let mut last_err = String::new();
-        for attempt in 1..=3 {
-            let port = match pick_free_port() {
-                Ok(p) => p,
-                Err(err) => {
-                    last_err = format!("分配本地回环端口失败: {err}");
-                    break;
-                }
-            };
+        let mut port = if config.local_port > 0 {
+            config.local_port
+        } else {
+            DEFAULT_LOCAL_PORT
+        };
 
+        let mut port_ready = false;
+        for _ in 0..8 {
+            if is_loopback_port_available(port) {
+                port_ready = true;
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(120)).await;
+        }
+
+        if !port_ready {
+            match pick_free_port() {
+                Ok(next_port) => {
+                    self.persist_local_port(port, next_port);
+                    port = next_port;
+                }
+                Err(err) => {
+                    let mut guard = self.inner.lock().unwrap();
+                    guard.state = String::from("failed");
+                    guard.message = format!("固定端口 {port} 已被占用，且自动分配新端口失败: {err}");
+                    return;
+                }
+            }
+        }
+
+        let mut last_err = String::new();
+        for attempt in 1..=2 {
             let addr = format!("127.0.0.1:{port}");
             let base_url = format!("http://{addr}");
 
@@ -203,7 +226,7 @@ impl SidecarManager {
                     child,
                     stdin,
                     _guard: guard_obj,
-                    port,
+                    _port: port,
                 });
             }
 
@@ -220,8 +243,16 @@ impl SidecarManager {
                 Err(err) => {
                     last_err = err;
                     self.stop_locked();
-                    if attempt < 3 && last_err.contains("address already in use") {
-                        continue;
+                    if attempt < 2 {
+                        if is_loopback_port_available(port) {
+                            tokio::time::sleep(Duration::from_millis(150)).await;
+                            continue;
+                        }
+                        if let Ok(next_port) = pick_free_port() {
+                            self.persist_local_port(port, next_port);
+                            port = next_port;
+                            continue;
+                        }
                     }
                     break;
                 }
@@ -321,6 +352,17 @@ impl SidecarManager {
         self.start_or_connect(app).await;
     }
 
+    fn persist_local_port(&self, old_port: u16, new_port: u16) {
+        {
+            let mut guard = self.inner.lock().unwrap();
+            guard.config.local_port = new_port;
+            let _ = save_config(&guard.paths, &guard.config);
+        }
+        self.append_log(format!(
+            "本地端口 {old_port} 已被占用，已自动切换并保存新端口 {new_port}"
+        ));
+    }
+
     pub fn stop_sync(&self) {
         self.stop_locked();
         let mut guard = self.inner.lock().unwrap();
@@ -351,6 +393,10 @@ impl SidecarManager {
         let _ = running.child.kill();
         let _ = running.child.wait();
     }
+}
+
+fn is_loopback_port_available(port: u16) -> bool {
+    port > 0 && TcpListener::bind(("127.0.0.1", port)).is_ok()
 }
 
 fn pick_free_port() -> Result<u16, std::io::Error> {

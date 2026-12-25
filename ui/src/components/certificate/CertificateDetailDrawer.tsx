@@ -40,6 +40,7 @@ const CertificateDetailDrawer = ({ afterClose, data, loading, publicOnly, trigge
         loading={loading}
         placement="right"
         size="large"
+        styles={{ wrapper: { maxWidth: "100vw" } }}
         title={
           <Flex align="center" justify="space-between" gap="small">
             <div className="flex-1 truncate">{data ? `Certificate #${data.id}` : "Certificate"}</div>

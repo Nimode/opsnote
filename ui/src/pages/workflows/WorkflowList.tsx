@@ -446,15 +446,15 @@ const WorkflowList = () => {
   };
 
   return (
-    <div className="px-6 py-4">
+    <div className="p-4 sm:px-6">
       <div className="container">
         <h1>{t("workflow.page.heading")}</h1>
       </div>
 
       <div className="container">
         <div className="flex items-center justify-between gap-x-2 gap-y-3 not-md:flex-col-reverse not-md:items-start not-md:justify-normal">
-          <div className="flex w-full flex-1 items-center gap-x-2 md:max-w-200">
-            <div>
+          <div className="flex w-full flex-1 flex-wrap items-center gap-2 sm:flex-nowrap md:max-w-200">
+            <div className="max-w-full overflow-x-auto">
               <Segmented
                 options={[
                   { label: <span className="text-sm">{t("workflow.props.state.filter.all")}</span>, value: "" },
@@ -469,7 +469,7 @@ const WorkflowList = () => {
                 }}
               />
             </div>
-            <div className="flex-1">
+            <div className="min-w-44 flex-1">
               <Input.Search
                 className="text-sm placeholder:text-sm"
                 allowClear

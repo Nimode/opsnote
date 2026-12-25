@@ -116,6 +116,14 @@ const DrawerForm = <T extends NonNullable<unknown> = Record<string, unknown>>({
         }
         forceRender
         open={open}
+        styles={
+          typeof mergedDrawerProps.styles === "function"
+            ? mergedDrawerProps.styles
+            : {
+                ...mergedDrawerProps.styles,
+                wrapper: { maxWidth: "100vw", ...mergedDrawerProps.styles?.wrapper },
+              }
+        }
         title={
           <Flex align="center" justify="space-between" gap="small">
             <div className="flex-1 truncate">{title}</div>

@@ -31,8 +31,8 @@ export default function InitialSetup({ active, reload }: { active: boolean; relo
         title={active ? "请从服务器获取一次性凭证" : "凭证已失效或尝试次数已用完"}
         description={
           active
-            ? "主密钥目录下的 .setup-token 后缀文件保存本次凭证。有效期 15 分钟，连续输错 5 次后失效。"
-            : "请在服务器停止实例后，用 security-setup-renew 和原数据目录重新生成凭证，然后重启服务。"
+            ? "主密钥目录下的 .setup-token 后缀文件保存本次凭证（桌面端可右键右下角系统托盘图标 →「打开主密钥目录」查看 master.key.setup-token）。有效期 15 分钟，连续输错 5 次后失效。"
+            : "请在服务器停止实例后，用 security-setup-renew 和原数据目录重新生成凭证，然后重启服务（桌面端未录入任何业务数据时也可退出后清空数据与密钥目录重新初始化）。"
         }
       />
       {error && <Alert className="mb-3!" type="error" title={error} />}

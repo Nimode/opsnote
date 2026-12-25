@@ -176,6 +176,9 @@ export const NodeConfigDrawer = ({ children, afterClose, anchor, footer = true, 
   return (
     <Drawer
       styles={{
+        wrapper: {
+          maxWidth: "100vw",
+        },
         header: {
           paddingBottom: anchor ? 0 : void 0,
         },

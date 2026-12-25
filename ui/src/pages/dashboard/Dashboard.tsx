@@ -18,14 +18,14 @@ const paths = { domain: "/domains", server: "/servers", certificate: "/certifica
 function Metric({ label, value, detail, icon, onClick }: { label: string; value?: number; detail?: string; icon: React.ReactNode; onClick: () => void }) {
   return (
     <button
-      className="flex min-w-0 cursor-pointer flex-col items-stretch rounded-xl border border-stone-200/60 bg-transparent p-5 text-left transition-colors hover:border-orange-400 focus-visible:outline-2 focus-visible:outline-orange-500 dark:border-stone-700"
+      className="flex min-w-0 cursor-pointer flex-col items-stretch rounded-xl border border-stone-200/60 bg-transparent p-4 text-left transition-colors hover:border-orange-400 focus-visible:outline-2 focus-visible:outline-orange-500 sm:p-5 dark:border-stone-700"
       onClick={onClick}
     >
       <div className="flex items-center justify-between gap-3">
         <span className="text-sm text-stone-500 dark:text-stone-400">{label}</span>
         <span className="text-primary">{icon}</span>
       </div>
-      <div className="my-2 text-4xl font-semibold tabular-nums">{value ?? "—"}</div>
+      <div className="my-2 text-3xl font-semibold tabular-nums sm:text-4xl">{value ?? "—"}</div>
       {detail && <div className="text-sm text-stone-500 dark:text-stone-400">{detail}</div>}
     </button>
   );
@@ -94,7 +94,7 @@ export default function Dashboard() {
             }
           />
         )}
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Metric
             label="域名"
             value={data?.domainTotal}
@@ -165,7 +165,7 @@ export default function Dashboard() {
                 <span className="ml-2 text-sm font-normal text-stone-400">次</span>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {[
                 ["运行中", data?.running, "text-primary"],
                 ["等待中", data?.pending, "text-stone-500"],
