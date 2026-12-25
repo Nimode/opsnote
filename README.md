@@ -1,146 +1,58 @@
-<h1 align="center">🔒 Certimate</h1>
-
-<div align="center">
-
-[![Stars](https://img.shields.io/github/stars/certimate-go/certimate?style=flat)](https://github.com/certimate-go/certimate)
-[![Forks](https://img.shields.io/github/forks/certimate-go/certimate?style=flat)](https://github.com/certimate-go/certimate)
-[![Docker Pulls](https://img.shields.io/docker/pulls/certimate/certimate?style=flat)](https://hub.docker.com/r/certimate/certimate)
-[![Release](https://img.shields.io/github/v/release/certimate-go/certimate?style=flat&sort=semver)](https://github.com/certimate-go/certimate/releases)
-[![License](https://img.shields.io/github/license/certimate-go/certimate?style=flat)](https://mit-license.org/)
-
-</div>
-
-<div align="center">
-
-[![Ask DeepWiki](https://deepwiki.com/badge.svg?style=flat)](https://deepwiki.com/certimate-go/certimate)
-[![Ask Zread](https://img.shields.io/badge/Ask_Zread-_.svg?style=flat&color=00b0aa&labelColor=000000&logo=data%3Aimage%2Fsvg%2Bxml%3Bbase64%2CPHN2ZyB3aWR0aD0iMTYiIGhlaWdodD0iMTYiIHZpZXdCb3g9IjAgMCAxNiAxNiIgZmlsbD0ibm9uZSIgeG1sbnM9Imh0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnIj4KPHBhdGggZD0iTTQuOTYxNTYgMS42MDAxSDIuMjQxNTZDMS44ODgxIDEuNjAwMSAxLjYwMTU2IDEuODg2NjQgMS42MDE1NiAyLjI0MDFWNC45NjAxQzEuNjAxNTYgNS4zMTM1NiAxLjg4ODEgNS42MDAxIDIuMjQxNTYgNS42MDAxSDQuOTYxNTZDNS4zMTUwMiA1LjYwMDEgNS42MDE1NiA1LjMxMzU2IDUuNjAxNTYgNC45NjAxVjIuMjQwMUM1LjYwMTU2IDEuODg2NjQgNS4zMTUwMiAxLjYwMDEgNC45NjE1NiAxLjYwMDFaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00Ljk2MTU2IDEwLjM5OTlIMi4yNDE1NkMxLjg4ODEgMTAuMzk5OSAxLjYwMTU2IDEwLjY4NjQgMS42MDE1NiAxMS4wMzk5VjEzLjc1OTlDMS42MDE1NiAxNC4xMTM0IDEuODg4MSAxNC4zOTk5IDIuMjQxNTYgMTQuMzk5OUg0Ljk2MTU2QzUuMzE1MDIgMTQuMzk5OSA1LjYwMTU2IDE0LjExMzQgNS42MDE1NiAxMy43NTk5VjExLjAzOTlDNS42MDE1NiAxMC42ODY0IDUuMzE1MDIgMTAuMzk5OSA0Ljk2MTU2IDEwLjM5OTlaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik0xMy43NTg0IDEuNjAwMUgxMS4wMzg0QzEwLjY4NSAxLjYwMDEgMTAuMzk4NCAxLjg4NjY0IDEwLjM5ODQgMi4yNDAxVjQuOTYwMUMxMC4zOTg0IDUuMzEzNTYgMTAuNjg1IDUuNjAwMSAxMS4wMzg0IDUuNjAwMUgxMy43NTg0QzE0LjExMTkgNS42MDAxIDE0LjM5ODQgNS4zMTM1NiAxNC4zOTg0IDQuOTYwMVYyLjI0MDFDMTQuMzk4NCAxLjg4NjY0IDE0LjExMTkgMS42MDAxIDEzLjc1ODQgMS42MDAxWiIgZmlsbD0iI2ZmZiIvPgo8cGF0aCBkPSJNNCAxMkwxMiA0TDQgMTJaIiBmaWxsPSIjZmZmIi8%2BCjxwYXRoIGQ9Ik00IDEyTDEyIDQiIHN0cm9rZT0iI2ZmZiIgc3Ryb2tlLXdpZHRoPSIxLjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPgo8L3N2Zz4K&logoColor=ffffff)](https://zread.ai/certimate-go/certimate)
-
-</div>
-
-<div align="center">
-
-<a href="https://trendshift.io/repositories/23513?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-23513" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/23513/daily" alt="certimate-go%2Fcertimate | Trendshift" width="250" height="55"/></a>
-<a href="https://trendshift.io/repositories/23513?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-23513" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/23513/weekly?language=Go" alt="certimate-go%2Fcertimate | Trendshift" width="250" height="55"/></a>
-<a href="https://trendshift.io/repositories/23513?utm_source=trendshift-badge&amp;utm_medium=badge&amp;utm_campaign=badge-trendshift-23513" target="_blank" rel="noopener noreferrer"><img src="https://trendshift.io/api/badge/trendshift/repositories/23513/monthly?language=Go" alt="certimate-go%2Fcertimate | Trendshift" width="250" height="55"/></a>
-
-</div>
-
-<div align="center">
+# OpsNote
 
 English ｜ [简体中文](README_zh.md)
 
-</div>
+OpsNote is a self-hosted SSL certificate automation and operational asset management tool (customized fork based on [Certimate](https://github.com/certimate-go/certimate) under the MIT License).
 
----
+## Core Capabilities
 
-## 🚩 Introduction
+- **Visual Certificate Workflows**: Automate ACME certificate issuance (`DNS-01` / `HTTP-01`), renewal, monitoring, deployment (PEM / PFX / JKS), and notifications.
+- **Asset & Expiry Management**: Manage domains and servers, automatically sync domain registration/expiry metadata via IANA RDAP / WHOIS, match managed SSL certificates, and send daily expiry reminders.
+- **Dynamic Workflow References**: Workflow nodes reference managed domains, servers, certificates, and SSH credentials dynamically at runtime, with deletion reference guards.
+- **Security Hardening**: Envelope encryption (`AES-256-GCM`) with an isolated master key outside the business data directory, `.setup-token` one-time initialization, captcha + rate-limiting, email MFA / TOTP authenticator, IP allowlist, audit logs, and encrypted `.opsk` master-key recovery packages.
+- **Storage & Backup Management**: Restart-time data directory migration, disk inspection, and startup catch-up backups.
+- **Desktop Wrapper (Tauri v2)**: Optional desktop container under `desktop/` hosting the Go binary as a local tray sidecar (or connecting to an existing service), packaged via GitHub Actions.
 
-An open-source and free self-hosted SSL certificates ACME tool, automates the full-cycle of issuance, deployment, renewal, and monitoring visually.
+## Quick Start
 
-- **Self-hosted**: Private deployment. All data is stored locally, to ensure data privacy and security.
-- **Cross Platforms**: Compatible with various operating systems, including Windows/Linux/macOS.
-- **Zero Dependencies**: No need to install databases, runtimes, or any frameworks. Ready to use out of the box.
-- **Low Resource Usage**: Extremely lightweight, requiring only ~20 MB of memory.
-- **Easy to Use**: Automates certificate management with a visual workflow — all with just a few simple configurations.
-
-## 💡 Features
-
-- Flexible workflow orchestration, fully automation from certificate application to deployment.
-- Supports requesting single/multiple/wildcard domain certificates, IP address certificates, with options for RSA or ECC key.
-- Supports DNS-01 challenge and HTTP-01 challenge both.
-- Supports various certificate formats such as PEM, PFX, JKS.
-- Supports more than 70+ domain registrars (e.g., AWS, Cloudflare, GoDaddy, Alibaba Cloud, Tencent Cloud, etc. [Check out full providers](https://docs.certimate.me/en-US/docs/reference/providers#supported-dns-providers)).
-- Supports more than 160+ deployment destinations (e.g., Kubernetes, CDN, WAF, load balancers, etc. [Check out full providers](https://docs.certimate.me/en-US/docs/reference/providers#supported-hosting-providers)).
-- Supports multiple notification channels including email, Discord, Slack, Telegram, DingTalk, Feishu, WeCom, and more.
-- Supports multiple ACME CAs including Let's Encrypt, Actalis, Google Trust Services, SSL.com, ZeroSSL, and more.
-- More features waiting to be discovered.
-
-## 🚀 Quick Start
-
-**Run Certimate in 1 minute!**
-
-<details>
-<summary>👉 Binary Installation: </summary>
-
-Download the archived package of precompiled executable files directly from [GitHub Releases](https://github.com/certimate-go/certimate/releases), extract and then execute:
+### Server / CLI Mode
 
 ```bash
-./certimate serve
+# Build frontend
+npm --prefix ui ci && npm --prefix ui run build
+
+# Run backend
+go run . serve --http=127.0.0.1:8090
 ```
 
-</details>
+On first launch with an empty database, locate the one-time `*.setup-token` file next to the master key and create the initial administrator account on the login page within 15 minutes. See [Initialization & Recovery](docs/admin-recovery.md).
 
-<details>
-<summary>👉 Docker Installation: </summary>
+### Desktop Packaging (GitHub Actions)
 
-```bash
-docker run -d \
-  --name certimate \
-  --restart unless-stopped \
-  -p 8090:8090 \
-  -v /etc/localtime:/etc/localtime:ro \
-  -v /etc/timezone:/etc/timezone:ro \
-  -v $(pwd)/data:/app/pb_data \
-  certimate/certimate:latest
-```
+1. Go to **Actions → Desktop Build & Release** in your GitHub repository.
+2. Click **Run workflow** (or push a `desktop-v*` tag).
+3. Download the Windows (`.exe` / `.msi`) or Linux (`.deb` / `.AppImage`) artifacts from the workflow run.
 
-</details>
+## Development & Checks
 
-Visit `http://127.0.0.1:8090` in your browser.
+- **Backend tests**: `go test -mod=readonly -p 2 ./...`
+- **Frontend tests & checks**:
+  ```bash
+  npm --prefix ui test
+  npm --prefix ui run lint
+  npx --prefix ui tsc --noEmit -p tsconfig.app.json
+  ```
 
-When building this OpsNote fork from source, open the one-time `*.setup-token` file next to the master key on the server and use it on the login page within 15 minutes. Existing administrators keep their accounts and passwords. See the [setup and recovery guide](docs/admin-recovery.md).
+## Project Documentation
 
-Work with Certimate right now. Or read other content in the documentation to learn more.
+- [Operations & Asset Reminders](docs/operations.md)
+- [Dashboard Overview](docs/dashboard-overview.md)
+- [Workflow & Asset Binding](docs/workflow-assets.md)
+- [Admin Setup & Master Key Recovery](docs/admin-recovery.md)
+- [Security Hardening](docs/security-hardening.md)
+- [Storage Management](docs/storage-management.md)
+- [Deployment Guide](docs/deployment.md)
 
-## 📄 Documentation
+## License
 
-For full documentation, please visit [docs.certimate.me](https://docs.certimate.me/).
-
-Related articles:
-
-> - [_Migrate to v0.4_](https://docs.certimate.me/en-US/docs/migrations/migrate-to-v0.4)
-> - [_使用 CNAME 完成 ACME DNS-01 质询_](https://docs.certimate.me/en-US/blog/cname)
-> - [_Why Certimate?_](https://docs.certimate.me/en-US/blog/why-certimate)
-
-## 🖥️ Screenshot
-
-[![Screenshot](https://i.imgur.com/4DAUKEE.gif)](https://www.youtube.com/watch?v=am_yzdfyNOE)
-
-## 🤝 Contributing
-
-Certimate is a free and open-source project, and your feedback and contributions are needed and always welcome. Contributions include but are not limited to: submitting code, reporting bugs, sharing ideas, or showcasing your use cases based on Certimate. We also encourage users to share Certimate on personal blogs or social media.
-
-For those who'd like to contribute code, see our [Contribution Guide](./CONTRIBUTING.md).
-
-[Issues](https://github.com/certimate-go/certimate/issues) and [Pull Requests](https://github.com/certimate-go/certimate/pulls) are opened at https://github.com/certimate-go/certimate.
-
-#### Contributors
-
-[![Contributors](https://contrib.rocks/image?repo=certimate-go/certimate)](https://github.com/certimate-go/certimate/graphs/contributors)
-
-## ⛔ Disclaimer
-
-This repository is available under the [MIT License](https://opensource.org/licenses/MIT), and distributed “as-is” without any warranty of any kind. The authors and contributors are not responsible for any damages or losses resulting from the use or inability to use this software, including but not limited to data loss, business interruption, or any other potential harm.
-
-**No Warranties**: This software comes without any express or implied warranties, including but not limited to implied warranties of merchantability, fitness for a particular purpose, and non-infringement.
-
-**User Responsibilities**: By using this software, you agree to take full responsibility for any outcomes resulting from its use.
-
-## 🌐 Join the Community
-
-- [Telegram](https://t.me/+ZXphsppxUg41YmVl)
-- Wechat Group (contact to the author [@usual2970](https://github.com/usual2970) to getting invitation)
-
-  <img src="https://i.imgur.com/8xwsLTA.png" width="200"/>
-
-## ⭐ Star History
-
-Star Certimate on GitHub and be instantly notified of new releases!
-
-<a href="https://www.star-history.com/?repos=certimate-go%2Fcertimate&type=date&legend=bottom-right">
- <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=certimate-go/certimate&type=date&theme=dark&legend=bottom-right&sealed_token=H4DPGE1XAt_F9BtU6OvSVvl5JuCYxptPOWaNf2PJ-jnenuG4X9BoFD21CJyriYWd-2kUWZabZ3yzUivF-6Q0gxFQythEiGTEvMQZuyz2lwn3ZEsMkdra35MkGHqr7dPjtgEJI6bD_-y_rZkm0r5POO6ChejyCg78P3sT_BmCt6HIbu_Jy8FqRB8IRl39" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=certimate-go/certimate&type=date&legend=bottom-right&sealed_token=H4DPGE1XAt_F9BtU6OvSVvl5JuCYxptPOWaNf2PJ-jnenuG4X9BoFD21CJyriYWd-2kUWZabZ3yzUivF-6Q0gxFQythEiGTEvMQZuyz2lwn3ZEsMkdra35MkGHqr7dPjtgEJI6bD_-y_rZkm0r5POO6ChejyCg78P3sT_BmCt6HIbu_Jy8FqRB8IRl39" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=certimate-go/certimate&type=date&legend=bottom-right&sealed_token=H4DPGE1XAt_F9BtU6OvSVvl5JuCYxptPOWaNf2PJ-jnenuG4X9BoFD21CJyriYWd-2kUWZabZ3yzUivF-6Q0gxFQythEiGTEvMQZuyz2lwn3ZEsMkdra35MkGHqr7dPjtgEJI6bD_-y_rZkm0r5POO6ChejyCg78P3sT_BmCt6HIbu_Jy8FqRB8IRl39" />
- </picture>
-</a>
+Licensed under the [MIT License](LICENSE).
